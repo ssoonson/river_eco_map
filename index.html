@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>우리 동네 물길 탐험</title>
+  <meta name="description" content="명진초등학교 친구들과 함께 낙동강과 대천천의 생물을 지도에서 찾아보고 알아보는 생태 탐험 앱">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon" aria-hidden="true">🌊</span>
+      <div>
+        <h1>우리 동네 물길 탐험</h1>
+        <p class="sub">낙동강 · 대천천 생태 지도</p>
+      </div>
+    </div>
+    <div class="progress-pill" id="progressPill" title="내 도감 수집률">
+      📖 <b id="foundCount">0</b> / <span id="totalCount">0</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist">
+    <button role="tab" data-tab="map" class="active"><span>🗺️</span>지도</button>
+    <button role="tab" data-tab="explore"><span>🎒</span>탐험</button>
+    <button role="tab" data-tab="dex"><span>📖</span>도감</button>
+    <button role="tab" data-tab="quiz"><span>❓</span>퀴즈</button>
+    <button role="tab" data-tab="board"><span>📝</span>관찰일기</button>
+  </nav>
+
+  <main>
+    <!-- 지도 -->
+    <section class="panel active" id="tab-map">
+      <div class="map-layout">
+        <div id="realMap" aria-label="낙동강과 대천천 지도"></div>
+        <aside class="zone-side" id="zoneSide">
+          <div class="zone-empty">
+            <div class="big">👆</div>
+            <p>지도에 있는 <b>동그라미</b>를 눌러 보세요.<br>그곳에 사는 생물을 만날 수 있어요!</p>
+            <div class="legend">
+              <span><i style="background:#3aa0d8"></i>대천천</span>
+              <span><i style="background:#1f5f9e"></i>낙동강</span>
+              <span>🏫 우리 학교</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 탐험 -->
+    <section class="panel" id="tab-explore">
+      <div class="explore-wrap">
+        <canvas id="exploreCanvas"></canvas>
+        <div class="explore-hud">
+          <div class="zone-banner" id="zoneBanner"></div>
+          <div class="hint" id="exploreHint">⌨️ 방향키 또는 화면을 눌러 움직여요. <b>❔</b> 가까이 가면 생물을 만나요!</div>
+        </div>
+        <button class="look-btn" id="lookBtn" hidden>🔍 살펴보기</button>
+        <div class="dpad" aria-hidden="true">
+          <button data-dir="up">▲</button>
+          <button data-dir="left">◀</button>
+          <button data-dir="right">▶</button>
+          <button data-dir="down">▼</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 도감 -->
+    <section class="panel" id="tab-dex">
+      <div class="dex-tools">
+        <input type="search" id="dexSearch" placeholder="🔎 생물 이름이나 특징을 찾아보세요">
+        <div class="chips" id="riverChips"></div>
+        <div class="chips" id="catChips"></div>
+        <div class="chips" id="tagChips"></div>
+        <label class="only-found"><input type="checkbox" id="onlyFound"> 내가 찾은 생물만 보기</label>
+      </div>
+      <div class="dex-progress"><div class="bar"><i id="dexBar"></i></div><span id="dexPct"></span></div>
+      <div class="dex-grid" id="dexGrid"></div>
+    </section>
+
+    <!-- 퀴즈 -->
+    <section class="panel" id="tab-quiz">
+      <div class="quiz-box" id="quizBox"></div>
+    </section>
+
+    <!-- 관찰 일기 -->
+    <section class="panel" id="tab-board">
+      <div class="board-layout">
+        <form class="obs-form" id="obsForm">
+          <h2>📝 관찰 일기 쓰기</h2>
+          <div class="row3">
+            <label>학년<select name="grade" id="fGrade" required></select></label>
+            <label>반<select name="cls" id="fClass" required></select></label>
+            <label>번호<input name="num" type="number" min="1" max="40" required inputmode="numeric"></label>
+          </div>
+          <label>이름<input name="name" required maxlength="10" placeholder="예: 김바다"></label>
+          <label>본 생물<select name="species" id="fSpecies" required></select></label>
+          <label id="otherWrap" hidden>생물 이름 직접 쓰기<input name="otherName" maxlength="20" placeholder="예: 검정물방개"></label>
+          <label>본 곳<select name="zone" id="fZone" required></select></label>
+          <label>본 날<input name="date" type="date" id="fDate" required></label>
+          <label>무엇을 보았나요?<textarea name="text" rows="4" maxlength="400" required placeholder="생김새, 하고 있던 일, 느낀 점을 적어 보세요."></textarea></label>
+          <label class="photo-label">사진 (선택)<input name="photo" type="file" accept="image/*" id="fPhoto"></label>
+          <img id="photoPreview" class="photo-preview" alt="" hidden>
+          <button type="submit" class="btn primary" id="obsSubmit">올리기</button>
+          <p class="form-note" id="formNote"></p>
+        </form>
+        <div class="obs-list-wrap">
+          <div class="obs-head">
+            <h2>👀 친구들의 관찰 일기</h2>
+            <select id="obsFilter"><option value="">모든 생물</option></select>
+            <button class="btn small" id="obsRefresh" type="button">새로고침</button>
+          </div>
+          <p class="mode-note" id="modeNote"></p>
+          <div class="obs-list" id="obsList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 생물 카드 -->
+  <dialog id="speciesDialog" class="species-dialog">
+    <div id="speciesBody"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/explore.js"></script>
+  <script src="js/dex.js"></script>
+  <script src="js/quiz.js"></script>
+  <script src="js/board.js"></script>
+</body>
+</html>
