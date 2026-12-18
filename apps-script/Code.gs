@@ -12,7 +12,7 @@ var REQUIRE_APPROVAL = true;
 
 var SHEET_NAME = "관찰일기";
 var FOLDER_NAME = "물길탐험_관찰사진";
-var HEADERS = ["올린 시각", "학년", "반", "번호", "이름", "생물ID", "생물 이름", "장소ID", "본 날", "내용", "사진 파일ID", "승인", "글ID"];
+var HEADERS = ["올린 시각", "학년", "반", "번호", "이름", "생물ID", "생물 이름", "장소ID", "본 날", "내용", "사진 파일ID", "승인", "글ID", "현장 확인"];
 
 function getSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -23,6 +23,7 @@ function getSheet_() {
     sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, HEADERS.length).setFontWeight("bold").setBackground("#dff0fa");
   }
+  if (!sh.getRange(1, 14).getValue()) sh.getRange(1, 14).setValue("현장 확인");
   return sh;
 }
 
@@ -37,6 +38,7 @@ function json_(obj) {
 
 function mask_(name) {
   name = String(name || "").trim();
+  if (!name || name === "탐험가") return "탐험가";
   if (name.length <= 1) return name;
   return name.charAt(0) + new Array(name.length).join("○");
 }
@@ -58,7 +60,7 @@ function doGet(e) {
     if (REQUIRE_APPROVAL && !approved) continue;
     var date = r[8] instanceof Date ? Utilities.formatDate(r[8], "Asia/Seoul", "yyyy-MM-dd") : String(r[8]);
     items.push({
-      id: r[12],
+      id: r[12], verified: approved && (r[13] === true || String(r[13]).toUpperCase() === "TRUE"),
       ts: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
       grade: r[1], cls: r[2],
       maskedName: mask_(r[4]),
@@ -96,9 +98,10 @@ function doPost(e) {
     sh.appendRow([
       new Date(), clean_(d.grade, 2), clean_(d.cls, 2), clean_(d.num, 3), name,
       clean_(d.species, 30), clean_(d.speciesName, 30), clean_(d.zone, 30), clean_(d.date, 10),
-      text, fileId, !REQUIRE_APPROVAL, id
+      text, fileId, !REQUIRE_APPROVAL, id, false
     ]);
     sh.getRange(sh.getLastRow(), 12).insertCheckboxes();
+    sh.getRange(sh.getLastRow(), 14).insertCheckboxes();
     if (!REQUIRE_APPROVAL) sh.getRange(sh.getLastRow(), 12).check();
 
     return json_({ ok: true, id: id, pending: REQUIRE_APPROVAL });

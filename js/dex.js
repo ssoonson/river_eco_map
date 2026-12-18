@@ -1,7 +1,7 @@
 // 도감: 검색과 분류 필터
 (function () {
   const { $, esc, speciesArt, tagBadges, openSpecies, found } = App;
-  const state = { q: "", river: "", cat: "", tag: "", onlyFound: false };
+  const state = { q: "", river: "", cat: "", tag: "", record: "" };
   let inited = false;
 
   function chips(el, key, items) {
@@ -25,7 +25,8 @@
     if (state.cat && s.cat !== state.cat) return false;
     if (state.tag && !s.tags.includes(state.tag)) return false;
     if (state.river && !s.places.some((p) => App.zoneById[p]?.river === state.river)) return false;
-    if (state.onlyFound && !found.has(s.id)) return false;
+    if (state.record === "app" && !App.met.has(s.id)) return false;
+    if (state.record === "field" && !App.observed.has(s.id)) return false;
     if (state.q) {
       const hay = (found.has(s.id) ? [s.name, s.short, s.desc, s.food, ...s.tags] : []).concat(CATEGORIES[s.cat].label).join(" ");
       if (!hay.includes(state.q)) return false;
@@ -55,7 +56,7 @@
         <div class="dex-info">
           <h3>${esc(s.name)} <span class="chk">✔</span></h3>
           <p>${esc(s.short)}</p>
-          <div class="tags">${tagBadges(s)}</div>
+          <div class="tags">${App.recordLabels(s.id)}${tagBadges(s)}</div>
         </div>
       </button>`;
     }).join("") : `<p class="empty">찾는 생물이 없어요. 다른 낱말로 찾아볼까요?</p>`;
@@ -66,7 +67,7 @@
     inited = true;
     renderChips();
     $("#dexSearch").addEventListener("input", (e) => { state.q = e.target.value.trim(); render(); });
-    $("#onlyFound").addEventListener("change", (e) => { state.onlyFound = e.target.checked; render(); });
+    $("#recordFilter").addEventListener("change", (e) => { state.record = e.target.value; render(); });
     $("#dexGrid").addEventListener("click", (e) => {
       const c = e.target.closest("[data-sp]");
       if (!c) return;

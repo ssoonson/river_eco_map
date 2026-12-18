@@ -8,17 +8,18 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/field.css">
+  <link rel="preload" as="image" href="images/student-walk.webp">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-icon" aria-hidden="true">🌊</span>
+      <span class="brand-icon" aria-hidden="true">✥</span>
       <div>
         <h1>우리 동네 물길 탐험</h1>
-        <p class="sub">낙동강 · 대천천 생태 지도</p>
+        <p class="sub">명진초등학교 · 낙동강과 대천천</p>
       </div>
     </div>
     <div class="progress-pill" id="progressPill" title="내 도감 수집률">
@@ -26,23 +27,23 @@
     </div>
   </header>
 
-  <nav class="tabs" id="tabs" role="tablist">
-    <button role="tab" data-tab="map" class="active"><span>🗺️</span>지도</button>
-    <button role="tab" data-tab="explore"><span>🎒</span>탐험</button>
-    <button role="tab" data-tab="dex"><span>📖</span>도감</button>
-    <button role="tab" data-tab="quiz"><span>❓</span>퀴즈</button>
-    <button role="tab" data-tab="board"><span>📝</span>관찰일기</button>
+  <nav class="tabs" id="tabs" aria-label="메뉴">
+    <button data-tab="explore" class="active"><span>🎒</span>탐험</button>
+    <button data-tab="map"><span>🗺️</span>지도</button>
+    <button data-tab="dex"><span>📖</span>도감</button>
+    <button data-tab="quiz"><span>❓</span>퀴즈</button>
+    <button data-tab="board"><span>📝</span>관찰일기</button>
   </nav>
 
   <main>
     <!-- 지도 -->
-    <section class="panel active" id="tab-map">
+    <section class="panel" id="tab-map">
       <div class="map-layout">
         <div id="realMap" aria-label="낙동강과 대천천 지도"></div>
         <aside class="zone-side" id="zoneSide">
           <div class="zone-empty">
             <div class="big">👆</div>
-            <p>지도에 있는 <b>동그라미</b>를 눌러 보세요.<br>그곳에 사는 생물을 만날 수 있어요!</p>
+            <p>지도에 있는 <b>동그라미</b>를 눌러 보세요.<br>그곳에서 찾아볼 생물을 만나요!</p>
             <div class="legend">
               <span><i style="background:#3aa0d8"></i>대천천</span>
               <span><i style="background:#1f5f9e"></i>낙동강</span>
@@ -54,19 +55,110 @@
     </section>
 
     <!-- 탐험 -->
-    <section class="panel" id="tab-explore">
+    <section class="panel active" id="tab-explore" aria-label="물길 탐험">
+      <div class="field-home">
+        <article class="river-scene" id="riverScene" aria-labelledby="trailTitle">
+          <div class="trail-stage" id="trailStage" tabindex="0" role="group" aria-label="물길 산책길" aria-describedby="trailHelp">
+            <div class="trail-world" id="trailWorld">
+              <img class="trail-view" id="trailView" src="images/trail-bridge.webp" alt="화명교 아래 물가를 따라 난 산책길" fetchpriority="high" draggable="false">
+              <span class="trail-destination" id="trailDestination" hidden aria-hidden="true"></span>
+              <button class="trail-clue" id="trailClue" type="button" tabindex="-1" aria-label="물가의 흔적을 향해 걷기">⌕</button>
+              <div class="trail-child" id="trailChild" aria-hidden="true"><i></i><span></span></div>
+            </div>
+            <div class="trail-caption"><p id="trailRiver">대천천</p><h2 id="trailTitle">화명교 산책길</h2></div>
+          </div>
+          <div class="trail-controls">
+            <div><p class="trail-hint" id="trailHint" role="status">바위 위에 하얀 새가 서 있어요.</p>
+              <p class="trail-help" id="trailHelp">가고 싶은 곳을 톡 눌러요. 컴퓨터에서는 방향키로 걸어요.</p></div>
+            <div class="trail-actions">
+              <button class="trail-primary" id="followClue" type="button">흔적까지 걷기 →</button>
+              <button class="trail-next" id="nextStop" type="button" hidden>다음 장소로 걷기 →</button>
+            </div>
+          </div>
+        </article>
+        <div class="walk-choices">
+        <button type="button" class="walk-link" id="openWalk">
+          <img src="images/student-bridge.jpg" alt="" loading="lazy">
+          <span>장소별 3D 산책길</span><strong aria-hidden="true">→</strong>
+        </button>
+        <button type="button" class="walk-link" id="openWorld">
+          <img src="images/student-world.jpg" alt="" loading="lazy">
+          <span>물길 전체 탐험</span><strong aria-hidden="true">→</strong>
+        </button>
+        </div>
+        <section class="habitats">
+          <div class="section-line"><h2>물길 따라 탐험하기</h2><button type="button" id="openMap">전체 지도 <span aria-hidden="true">↗</span></button></div>
+          <div id="habitatGrid" class="habitat-grid"></div>
+        </section>
+      </div>
+    </section>
+    <section class="panel" id="tab-bridge3d" aria-label="물길 3D 산책길">
+      <div class="bridge-tools">
+        <button type="button" id="leaveBridge">← 그림 탐험</button>
+        <label class="river-picker">탐험 장소
+          <select id="riverSite">
+            <option value="bridge">1. 화명교</option>
+            <option value="midstream">2. 대천천 산책길</option>
+            <option value="valley">3. 금정산 계곡</option>
+            <option value="mouth">4. 두 물길 합류점</option>
+            <option value="reeds">5. 갈대숲</option>
+            <option value="wetland">6. 연못과 습지</option>
+            <option value="nakdong">7. 낙동강 강가</option>
+          </select>
+        </label>
+        <button type="button" id="bridgeView">1인칭으로 보기</button>
+        <button type="button" id="wholeRiver">물길 전체 탐험 →</button>
+      </div>
+      <div class="bridge-stage" id="bridgeStage">
+        <canvas id="trailDissolve" aria-hidden="true"></canvas>
+        <div class="bridge-plaque"><b id="riverSiteName" role="status">화명교</b>
+          <div class="trail-directions" aria-label="이웃 장소까지 걷기">
+            <button type="button" id="walkPrev" title="이전 장소까지 걷기">← 낙동강 강가</button>
+            <button type="button" id="walkNext" title="다음 장소까지 걷기">대천천 산책길 →</button>
+          </div>
+        </div>
+        <canvas id="bridgeMap" width="160" height="128" aria-label="선택한 산책길에서 나의 위치와 관찰 지점"></canvas>
+        <div class="joystick" id="bridgePad" aria-label="이동 조이스틱"><div class="knob"></div></div>
+        <div class="bridge-action"><span id="bridgeHint" role="status">바위 위 하얀 새를 찾아봐요.</span><button id="bridgeObserve" type="button">새에게 걸어가기</button></div>
+        <div class="ex-loading" id="bridgeLoad" role="status">화명교 산책길을 준비하고 있어요…</div>
+      </div>
+    </section>
+    <section class="panel" id="tab-walk" aria-label="자유롭게 걷기">
+      <div class="world-toolbar">
+        <button type="button" class="walk-back" id="backTrail">← 3D 산책길로</button>
+        <label class="river-picker">목적지 <select id="worldDestination"></select></label>
+        <button type="button" class="walk-back" id="worldGuide">표지판까지 걷기</button>
+      </div>
       <div class="explore-wrap">
-        <canvas id="exploreCanvas"></canvas>
+        <div id="explore3d"></div>
+        <div class="ex-loading" id="exLoading">🌿 탐험 지도를 준비하고 있어요…</div>
         <div class="explore-hud">
           <div class="zone-banner" id="zoneBanner"></div>
-          <div class="hint" id="exploreHint">⌨️ 방향키 또는 화면을 눌러 움직여요. <b>❔</b> 가까이 가면 생물을 만나요!</div>
+          <span id="worldStatus" role="status" hidden></span>
+        </div>
+        <div class="ex-side">
+          <canvas id="minimap" width="810" height="608" aria-label="화명동 물길 지도. 위쪽이 북쪽입니다. 초록색 장소 표시는 목적지 목록과 같은 순서입니다."></canvas>
+          <a class="building-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">건물 윤곽 © OpenStreetMap 기여자</a>
+          <button class="ex-btn" id="worldMapSize" type="button" aria-controls="minimap" aria-expanded="false">지도 크게 보기</button>
+          <button class="ex-btn" id="viewBtn" type="button">👀 1인칭으로 보기</button>
+          <button class="ex-btn" id="exHelp" type="button">❔ 도움말</button>
         </div>
         <button class="look-btn" id="lookBtn" hidden>🔍 살펴보기</button>
-        <div class="dpad" aria-hidden="true">
-          <button data-dir="up">▲</button>
-          <button data-dir="left">◀</button>
-          <button data-dir="right">▶</button>
-          <button data-dir="down">▼</button>
+        <div class="joystick" id="joystick" aria-hidden="true"><div class="knob"></div></div>
+        <div class="ex-start" id="exStart">
+          <div class="ex-card">
+            <h2>🎒 물길 탐험 출발!</h2>
+            <p>화명초등학교 앞에서 화명교를 건너 물가 산책로를 따라가 보세요. 대천천 끝에서 넓은 낙동강을 만나요.<br>초록색 표지판에 다가가면 그곳의 3D 산책길로 들어가요.</p>
+            <ul>
+              <li><b>앞으로·뒤로</b> ↑ ↓ 또는 W S · 휴대폰은 왼쪽 아래 동그라미</li>
+              <li><b>방향 돌기</b> ← → 또는 A D · 화면을 끌어서 둘러보기</li>
+              <li><b>살펴보기</b> 가까이 가서 Enter·스페이스 · 또는 흔적을 눌러 바로 걸어가기</li>
+              <li><b>길 찾기</b> 목적지를 고르거나 지도에서 장소를 누르면 바로 출발해요. 도착하면 그곳의 3D 산책길이 열려요. 도중에 멈추거나 다른 곳을 골라도 돼요.</li>
+              <li><b>지도 읽기</b> 위쪽이 북쪽이에요. 주황색 화살표는 내 위치, 갈색 선은 탐험길이에요. 동쪽의 3번 표지판은 지도 밖 금정산 계곡으로 이어져요. 갈대숲과 연못은 관찰하기 쉽게 공원 안에 모았어요.</li>
+              <li><b>시점 바꾸기</b> V 키 또는 오른쪽 위 버튼 (1인칭 ↔ 3인칭)</li>
+            </ul>
+            <button class="btn primary" id="exGo" type="button">탐험 시작하기 ▶</button>
+          </div>
         </div>
       </div>
     </section>
@@ -78,7 +170,7 @@
         <div class="chips" id="riverChips"></div>
         <div class="chips" id="catChips"></div>
         <div class="chips" id="tagChips"></div>
-        <label class="only-found"><input type="checkbox" id="onlyFound"> 내가 찾은 생물만 보기</label>
+        <label class="only-found">내 기록 <select id="recordFilter"><option value="">모든 생물</option><option value="app">앱에서 만났어요</option><option value="field">직접 봤어요</option></select></label>
       </div>
       <div class="dex-progress"><div class="bar"><i id="dexBar"></i></div><span id="dexPct"></span></div>
       <div class="dex-grid" id="dexGrid"></div>
@@ -94,17 +186,17 @@
       <div class="board-layout">
         <form class="obs-form" id="obsForm">
           <h2>📝 관찰 일기 쓰기</h2>
-          <div class="row3">
-            <label>학년<select name="grade" id="fGrade" required></select></label>
-            <label>반<select name="cls" id="fClass" required></select></label>
-            <label>번호<input name="num" type="number" min="1" max="40" required inputmode="numeric"></label>
-          </div>
-          <label>이름<input name="name" required maxlength="10" placeholder="예: 김바다"></label>
-          <label>본 생물<select name="species" id="fSpecies" required></select></label>
-          <label id="otherWrap" hidden>생물 이름 직접 쓰기<input name="otherName" maxlength="20" placeholder="예: 검정물방개"></label>
-          <label>본 곳<select name="zone" id="fZone" required></select></label>
-          <label>본 날<input name="date" type="date" id="fDate" required></label>
-          <label>무엇을 보았나요?<textarea name="text" rows="4" maxlength="400" required placeholder="생김새, 하고 있던 일, 느낀 점을 적어 보세요."></textarea></label>
+          <div class="journal-when"><label>내 학년<select name="grade" id="fGrade" required></select></label><label>본 날<input name="date" type="date" id="fDate" required></label></div>
+          <label>무엇을 봤나요?<select name="species" id="fSpecies" required></select></label>
+          <div id="speciesChoices" class="picture-choices" role="group" aria-label="생물 그림으로 고르기"></div>
+          <label id="otherWrap" hidden>생물 이름이나 생김새 (선택)<input name="otherName" maxlength="30" placeholder="예: 줄무늬가 있는 작은 물고기"></label>
+          <label>어디에서 봤나요?<select name="zone" id="fZone" required></select></label>
+          <div id="placeChoices" class="picture-choices" role="group" aria-label="관찰 장소 그림으로 고르기"></div>
+          <fieldset id="actionField"><legend>어떤 모습이었나요?</legend><div class="picture-choices" id="actionChoices"></div></fieldset>
+          <label><span id="textLabel">더 적고 싶은 말 (선택)</span><textarea name="text" rows="2" maxlength="400" placeholder="내가 본 모습을 들려주세요."></textarea></label>
+          <details id="authorDetails"><summary>작성자 정보 (선택)</summary>
+            <div class="row3"><label>반<select name="cls" id="fClass"></select></label><label>번호<input name="num" type="number" min="1" max="40" inputmode="numeric"></label><label>이름<input name="name" maxlength="10" autocomplete="off"></label></div>
+          </details>
           <label class="photo-label">사진 (선택)<input name="photo" type="file" accept="image/*" id="fPhoto"></label>
           <img id="photoPreview" class="photo-preview" alt="" hidden>
           <button type="submit" class="btn primary" id="obsSubmit">올리기</button>
@@ -112,7 +204,7 @@
         </form>
         <div class="obs-list-wrap">
           <div class="obs-head">
-            <h2>👀 친구들의 관찰 일기</h2>
+            <h2 id="boardHeading">관찰 기록</h2>
             <select id="obsFilter"><option value="">모든 생물</option></select>
             <button class="btn small" id="obsRefresh" type="button">새로고침</button>
           </div>
@@ -124,18 +216,25 @@
   </main>
 
   <!-- 생물 카드 -->
-  <dialog id="speciesDialog" class="species-dialog">
+  <dialog id="speciesDialog" class="species-dialog" aria-labelledby="speciesTitle">
     <div id="speciesBody"></div>
+  </dialog>
+
+  <dialog id="studyZoom" aria-labelledby="zoomTitle">
+    <div><button class="close-x" aria-label="확대 보기 닫기" autofocus>✕</button>
+      <h3 id="zoomTitle"></h3><img alt=""><div class="zoom-credit"></div>
+    </div>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="js/config.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/photos.js"></script>
+  <script src="js/art.js"></script>
   <script src="js/common.js"></script>
   <script src="js/map.js"></script>
-  <script src="js/explore.js"></script>
+  <script src="js/trail.js"></script>
   <script src="js/dex.js"></script>
   <script src="js/quiz.js"></script>
   <script src="js/board.js"></script>

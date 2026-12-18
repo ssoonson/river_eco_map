@@ -2,6 +2,7 @@
 (function () {
   const { $, esc, speciesArt, store } = App;
   const N = 10;
+  let quickId = null, playing = false;
   let qs = [], idx = 0, score = 0, answered = false, scope = "all";
 
   const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -20,7 +21,7 @@
       const wrong = pick(ZONES.filter((z) => !s.places.includes(z.id)), 3);
       if (wrong.length < 3) return null;
       const right = App.zoneById[s.places[0]];
-      return { sp: s, q: `<b>${esc(s.name)}</b>${josa(s.name, "을", "를")} 만날 수 있는 곳은 어디일까요?`, choices: shuffle([right, ...wrong].map((z) => `${z.icon} ${z.name}`)), answer: `${right.icon} ${right.name}` };
+      return { sp: s, q: `<b>${esc(s.name)}</b>${josa(s.name, "을", "를")} 도감에서 찾아보라고 안내한 곳은 어디일까요?`, choices: shuffle([right, ...wrong].map((z) => `${z.icon} ${z.name}`)), answer: `${right.icon} ${right.name}` };
     },
     // 무리
     (s) => {
@@ -31,7 +32,7 @@
     // 외래종 OX
     (s) => {
       const isAlien = s.tags.includes("외래종");
-      return { sp: s, q: `<b>${esc(s.name)}</b>${josa(s.name, "은", "는")} 다른 나라에서 들어와 우리 생물을 위협하는 <b>외래종</b>이다.`, choices: ["⭕ 맞아요", "❌ 아니에요"], answer: isAlien ? "⭕ 맞아요" : "❌ 아니에요", ox: true };
+      return { sp: s, q: `<b>${esc(s.name)}</b>${josa(s.name, "은", "는")} 원래 살던 지역에서 사람의 활동으로 옮겨 온 <b>외래종</b>이다.`, choices: ["⭕ 맞아요", "❌ 아니에요"], answer: isAlien ? "⭕ 맞아요" : "❌ 아니에요", ox: true };
     },
     // 먹이
     (s, pool) => {
@@ -61,22 +62,54 @@
     return out;
   }
 
+  function quickQuestions(id) {
+    const sp = App.byId[id];
+    let prompts;
+    if (id === "soebaengno") {
+      prompts = [
+        ["발가락은 무슨 색인가요?", "노란색", "파란색"],
+        ["부리는 어느 쪽과 닮았나요?", "뾰족한 연필", "둥근 숟가락"],
+        ["이 하얀 새의 이름은?", "쇠백로", "청둥오리"],
+      ];
+    } else {
+      const other = pick(SPECIES.filter((s) => s.cat !== sp.cat), 1)[0];
+      prompts = [
+        ["그림 속 생물의 이름은?", sp.name, other.name],
+        ["어느 무리에 속할까요?", CATEGORIES[sp.cat].label, CATEGORIES[other.cat].label],
+        ["도감에서 본 특징은 무엇인가요?", sp.short, other.short],
+      ];
+    }
+    return prompts.map(([q, answer, wrong]) => ({ sp, q, answer, choices: shuffle([answer, wrong]), art: true }));
+  }
+
+  function photoQuestions() {
+    const pool = SPECIES.filter(sp => FieldPhotos[sp.id] && !FieldPhotos[sp.id].online);
+    return pick(pool,N).map(sp => {
+      const {choices,answer} = makers[0](sp,pool);
+      return {sp,choices,answer,photo:FieldPhotos[sp.id],q:"사진 속 생물의 이름은 무엇일까요?"};
+    });
+  }
+
   function start() {
-    if (scope === "found" && App.found.size < 4) { App.toast("도감에 생물을 4종 이상 모으면 ‘내 도감 퀴즈’를 풀 수 있어요!"); scope = "all"; }
-    qs = build(); idx = 0; score = 0; showQ();
+    if (scope === "found" && !App.found.size) { App.toast("생물을 한 마리 만나면 풀 수 있어요."); return; }
+    if (scope === "quick" && !quickId) quickId = [...App.met].pop() || "soebaengno";
+    qs = scope === "quick" ? quickQuestions(quickId) : scope === "photos" ? photoQuestions() : build();
+    playing = true; idx = 0; score = 0; showQ();
   }
 
   function intro() {
     const best = store.get("ecomap.quizBest", null);
     $("#quizBox").innerHTML = `
       <div class="quiz-intro">
-        <div class="big">❓🐟🐦🌿</div>
+        ${speciesArt(App.byId[[...App.met].pop() || "soebaengno"], "quiz-cover")}
         <h2>물길 생물 퀴즈</h2>
-        <p>낙동강과 대천천 생물에 대해 얼마나 알고 있나요?<br>문제 ${N}개를 풀어 보세요!</p>
-        ${best != null ? `<p class="best">🏅 나의 최고 점수: <b>${best}</b> / ${N}</p>` : ""}
+        <p>그림과 실제 사진으로 생물을 알아맞혀 봐요.</p>
+        ${best != null ? `<p class="best">🏅 10문제 최고 점수 <b>${best}</b> / ${N}</p>` : ""}
         <div class="quiz-start">
-          <button class="btn primary" data-start="all">🌏 모든 생물로 풀기</button>
-          <button class="btn" data-start="found">📖 내 도감 생물로 풀기 (${App.found.size}종)</button>
+          <button class="btn primary" data-start="quick">${esc(App.byId[[...App.met].pop() || "soebaengno"].name)} 그림 퀴즈 · 3문제</button>
+          <button class="btn" data-start="photos">실제 사진 퀴즈 · 10문제</button>
+          <button class="btn" data-start="all">모든 생물 · 10문제</button>
+          <button class="btn" data-start="found" ${App.found.size ? "" : "disabled"}>내 도감 · 10문제 (${App.found.size}종)</button>
         </div>
       </div>`;
   }
@@ -87,6 +120,7 @@
     $("#quizBox").innerHTML = `
       <div class="quiz-top"><span>문제 ${idx + 1} / ${qs.length}</span><span>⭐ ${score}</span></div>
       <div class="bar"><i style="width:${(idx / qs.length) * 100}%"></i></div>
+      ${q.photo ? `<img class="quiz-photo" alt="이름을 맞힐 생물의 실제 사진" src="${esc(q.photo.src)}">${App.photoCredit(q.photo)}` : ""}
       ${q.art ? speciesArt(q.sp, "quiz-art") : ""}
       <p class="quiz-q">${q.q}</p>
       <div class="choices ${q.ox ? "ox" : ""}">
@@ -116,16 +150,19 @@
   }
 
   function result() {
-    const best = Math.max(score, store.get("ecomap.quizBest", 0));
-    store.set("ecomap.quizBest", best);
-    const stars = score >= 9 ? "⭐⭐⭐" : score >= 6 ? "⭐⭐" : score >= 3 ? "⭐" : "🌱";
-    const msg = score >= 9 ? "와! 물길 생물 박사님이에요!" : score >= 6 ? "아주 잘했어요! 조금만 더 알아볼까요?" : "도감과 지도를 둘러보고 다시 도전해 봐요!";
+    playing = false;
+    const bestKey = scope === "quick" ? "ecomap.quickBest" : scope === "photos" ? "ecomap.photoBest" : "ecomap.quizBest";
+    const best = Math.max(score, store.get(bestKey, 0));
+    store.set(bestKey, best);
+    const ratio = score / qs.length;
+    const stars = ratio >= 0.9 ? "⭐⭐⭐" : ratio >= 0.6 ? "⭐⭐" : ratio >= 0.3 ? "⭐" : "🌱";
+    const msg = ratio >= 0.9 ? "와! 물길 생물 박사님이에요!" : ratio >= 0.6 ? "아주 잘했어요! 조금만 더 알아볼까요?" : "도감과 지도를 둘러보고 다시 도전해 봐요!";
     $("#quizBox").innerHTML = `
       <div class="quiz-intro">
         <div class="big">${stars}</div>
         <h2>${score} / ${qs.length} 점</h2>
         <p>${msg}</p>
-        <p class="best">🏅 나의 최고 점수: <b>${best}</b></p>
+        <p class="best">🏅 ${qs.length}문제 최고 점수 <b>${best}</b></p>
         <div class="quiz-start">
           <button class="btn primary" data-start="${scope}">🔄 다시 풀기</button>
           <button class="btn" data-home>처음으로</button>
@@ -141,9 +178,11 @@
     if (e.target.closest("[data-next]")) { idx++; idx < qs.length ? showQ() : result(); return; }
     const card = e.target.closest("[data-card]");
     if (card) { App.openSpecies(card.dataset.card); return; }
-    if (e.target.closest("[data-home]")) intro();
+    if (e.target.closest("[data-home]")) { quickId = null; intro(); }
   });
 
-  let shown = false;
-  document.addEventListener("tab-shown", (e) => { if (e.detail === "quiz" && !shown) { shown = true; intro(); } });
+  document.addEventListener("quick-quiz", (e) => { quickId = e.detail; scope = "quick"; start(); });
+  document.addEventListener("tab-shown", (e) => {
+    if (e.detail === "quiz" && !playing) { quickId = null; intro(); }
+  });
 })();

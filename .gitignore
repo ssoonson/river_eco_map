@@ -1,0 +1,13 @@
+*.zip
+*.blend[0-9]*
+__pycache__/
+node_modules/
+photo-work/
+model-library/
+student-frames/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+github-sync/

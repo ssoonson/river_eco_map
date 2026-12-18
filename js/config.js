@@ -7,6 +7,6 @@
 window.APP_CONFIG = {
   APPS_SCRIPT_URL: "",
   // 학년 선택 목록 (관찰 일기 입력용)
-  GRADES: [3, 4],
+  GRADES: [1, 2, 3, 4],
   CLASSES: [1, 2, 3, 4, 5, 6, 7, 8],
 };
