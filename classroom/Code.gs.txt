@@ -1,0 +1,274 @@
+// 우리 반 생태관 · 전용 스프레드시트에 연결된 Apps Script용
+// setup만 편집기에서 직접 실행하세요. 키와 시트 ID를 소스에 적지 마세요.
+const SPECIES = {
+  beodeulchi: ['버들치', 'water'],
+  pirami: ['피라미', 'water'],
+  galgyeoni: ['갈겨니', 'water'],
+  mireo: ['밀어', 'water'],
+  ingeo: ['잉어', 'water'],
+  bungeo: ['붕어', 'water'],
+  nuchi: ['누치', 'water'],
+  gangjunchi: ['강준치', 'water'],
+  megi: ['메기', 'water'],
+  dongjagae: ['동자개', 'water'],
+  baemjangeo: ['뱀장어', 'water'],
+  bluegill: ['블루길', 'water'],
+  bass: ['큰입배스', 'water'],
+  soebaengno: ['쇠백로', 'land'],
+  waegari: ['왜가리', 'land'],
+  huinbyam: ['흰뺨검둥오리', 'land'],
+  mulchongsae: ['물총새', 'sky'],
+  norang: ['노랑할미새', 'sky'],
+  gamaugi: ['민물가마우지', 'land'],
+  keungoni: ['큰고니', 'land'],
+  cheongdung: ['청둥오리', 'land'],
+  keungireogi: ['큰기러기', 'sky'],
+  gaegaebi: ['개개비', 'sky'],
+  gaje: ['가재', 'water'],
+  daseulgi: ['다슬기', 'water'],
+  gangdorae: ['강도래 애벌레', 'water'],
+  haru: ['세갈래하루살이 애벌레', 'water'],
+  nalodorae: ['검은머리물날도래 애벌레', 'water'],
+  muljamjari: ['물잠자리', 'sky'],
+  silsamjari: ['노란실잠자리', 'sky'],
+  sogeumjaengi: ['소금쟁이', 'water'],
+  dorongnyong: ['꼬리치레도롱뇽', 'land'],
+  maengkkongi: ['맹꽁이', 'land'],
+  chamgaeguri: ['참개구리', 'land'],
+  hwangso: ['황소개구리', 'land'],
+  redear: ['붉은귀거북', 'water'],
+  sudal: ['수달', 'land'],
+  gorani: ['고라니', 'land'],
+  nutria: ['뉴트리아', 'land'],
+  fish: ['피라미', 'water'],
+  otter: ['수달', 'land'],
+  swallow: ['제비', 'sky'],
+};
+const LIMIT = 25,
+  PART = 40000,
+  CHUNKS = 13;
+const token_ = () => Utilities.getUuid().replace(/-/g, '');
+const clock_ = (t) => Utilities.formatDate(new Date(t), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+function setup() {
+  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const info = book.getSheetByName('교사 설정'),
+    log = book.getSheetByName('작품');
+  if (
+    !info ||
+    !log ||
+    info.getRange('A1').getValue() !== '우리 반 생태관' ||
+    log.getRange('A1').getValue() !== '작품 번호'
+  )
+    throw Error('전용 관리 시트의 확장 프로그램 메뉴에서 실행하세요.');
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('book') && props.getProperty('book') !== book.getId())
+    throw Error('다른 시트에 연결된 프로젝트입니다.');
+  if (!ScriptApp.getProjectTriggers().some((t) => t.getHandlerFunction() === 'cleanup'))
+    ScriptApp.newTrigger('cleanup').timeBased().everyHours(1).create();
+  const owner = props.getProperty('owner') || token_() + token_();
+  props.setProperties({ book: book.getId(), owner });
+  info.getRange('B5').setNumberFormat('@').setValue(owner);
+  if (!props.getProperty('room')) info.getRange('B7').setValue('수업 대기');
+  log.hideColumns(5, 2 + CHUNKS);
+  log
+    .getRange(2, 4, LIMIT, 3 + CHUNKS)
+    .setNumberFormat('@')
+    .setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+  log.setRowHeightsForced(2, LIMIT, 34);
+}
+function locked_(fn) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(19000)) return { error: 429 };
+  try {
+    return fn();
+  } finally {
+    try {
+      SpreadsheetApp.flush();
+    } finally {
+      lock.releaseLock();
+    }
+  }
+}
+function clear_(book, p) {
+  book
+    .getSheetByName('작품')
+    .getRange(2, 1, LIMIT, 6 + CHUNKS)
+    .clearContent();
+  book.getSheetByName('교사 설정').getRange('B7').setValue('수업 종료');
+  SpreadsheetApp.flush();
+  p.deleteProperty('room');
+}
+function cleanup() {
+  const p = PropertiesService.getScriptProperties();
+  return locked_(() => {
+    const room = JSON.parse(p.getProperty('room') || 'null');
+    if (room && room.until <= Date.now()) clear_(SpreadsheetApp.openById(p.getProperty('book')), p);
+  });
+}
+function doPost(e) {
+  let result;
+  try {
+    const raw = e.postData.contents;
+    result = raw.length > 530000 ? { error: 413 } : route_(JSON.parse(raw));
+  } catch (_) {
+    result = { error: 500 };
+  }
+  return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(
+    ContentService.MimeType.JSON,
+  );
+}
+function validArt_(s) {
+  if (
+    typeof s !== 'string' ||
+    s.length > 520000 ||
+    s.length < 150 ||
+    !/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(s)
+  )
+    return false;
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(s.slice(23));
+  } catch (_) {
+    return false;
+  }
+  const b = (i) => bytes[i] & 255,
+    word = (i) => b(i) * 256 + b(i + 1);
+  if (word(bytes.length - 2) !== 0xffd9) return false;
+  for (let i = 2; i + 8 < bytes.length && b(i) === 255;) {
+    const tag = b(i + 1),
+      len = word(i + 2);
+    if (len < 2 || i + len + 2 > bytes.length) return false;
+    if (tag === 192 || tag === 194) return word(i + 7) === 720 && [320, 369].includes(word(i + 5));
+    i += 2 + len;
+  }
+  return false;
+}
+function route_(d) {
+  const p = PropertiesService.getScriptProperties(),
+    cfg = p.getProperties();
+  if (!cfg.owner || !cfg.book) return { error: 503 };
+  const visitor = d.action === 'send' || d.action === 'status';
+  if (!visitor && d.owner !== cfg.owner) return { error: 403 };
+  if (visitor && (typeof d.student !== 'string' || !/^[0-9a-f]{32}$/.test(d.student)))
+    return { error: 400 };
+  if (visitor && (!cfg.room || d.id !== JSON.parse(cfg.room).id)) return { error: 410 };
+  if (
+    d.action === 'send' &&
+    (!validArt_(d.art) ||
+      typeof d.kind !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(SPECIES, d.kind))
+  )
+    return { error: 422 };
+  const read = () => JSON.parse(p.getProperty('room') || 'null');
+  if (d.action === 'connect') {
+    const r = read();
+    return { room: r && r.until > Date.now() ? r : null };
+  }
+  if (d.action === 'status' || d.action === 'list') {
+    const r = read();
+    if (!r || r.id !== d.id || r.until <= Date.now()) return { error: 410 };
+    const log = SpreadsheetApp.openById(cfg.book).getSheetByName('작품');
+    const out = readWorks_(log, r, d);
+    if (read()?.id !== r.id) return { error: 410 };
+    return out;
+  }
+  return locked_(() => {
+    let room = read();
+    const book = SpreadsheetApp.openById(cfg.book);
+    const info = book.getSheetByName('교사 설정'),
+      log = book.getSheetByName('작품');
+    function save() {
+      p.setProperty('room', JSON.stringify(room));
+      info
+        .getRange('B7')
+        .setValue(
+          (room.habitat === 'water' ? '물속' : '강변 전체') +
+            ' · ' +
+            (room.open ? '참여 중' : '참여 마감') +
+            ' · ' +
+            clock_(room.until) +
+            ' 만료 (한국 시간)',
+        );
+    }
+    if (d.action === 'create') {
+      if (room && room.until > Date.now()) return room;
+      if (room) clear_(book, p);
+      room = {
+        id: token_(),
+        habitat: d.habitat === 'river' ? 'river' : 'water',
+        open: true,
+        review: d.review !== false,
+        until: Date.now() + 14400000,
+      };
+      save();
+      return room;
+    }
+    if (!room || room.id !== d.id || room.until <= Date.now()) return { error: 410 };
+    if (d.action === 'end') {
+      clear_(book, p);
+      return { ended: true };
+    }
+    if (d.action === 'send') {
+      const rows = metadata_(log);
+      const i = rows.findIndex((row) => row[4] === 's' + d.student);
+      if (i >= 0) return receipt_(rows[i]);
+      if (!room.open || rows.length >= LIMIT) return { error: 409 };
+      const [name, zone] = SPECIES[d.kind];
+      if (room.habitat === 'water' && zone !== 'water') return { error: 422 };
+      const next = [
+        rows.length + 1,
+        name,
+        room.review ? '대기' : '공개',
+        clock_(Date.now()),
+        's' + d.student,
+        d.kind,
+      ];
+      // Each chunk starts with a letter to prevent formulas and number conversion.
+      for (let j = 0; j < d.art.length; j += PART) next.push('x' + d.art.slice(j, j + PART));
+      log.getRange(rows.length + 2, 1, 1, next.length).setValues([next]);
+      return receipt_(next);
+    }
+    if (d.action === 'open' && typeof d.open === 'boolean') {
+      room.open = d.open;
+      save();
+    } else if (
+      d.action === 'toggle' &&
+      Number.isInteger(d.index) &&
+      d.index >= 0 &&
+      d.index < metadata_(log).length &&
+      typeof d.visible === 'boolean'
+    ) {
+      log.getRange(d.index + 2, 3).setValue(d.visible ? '공개' : '숨김');
+    } else return { error: 400 };
+    SpreadsheetApp.flush();
+    return readWorks_(log, room, d);
+  });
+}
+function metadata_(log) {
+  return log
+    .getRange(2, 1, LIMIT, 6)
+    .getValues()
+    .filter((row) => row[0] !== '');
+}
+function receipt_(row) {
+  return { num: row[0], visible: row[2] === '공개' };
+}
+function readWorks_(log, r, d) {
+  const rows = metadata_(log);
+  if (d.action === 'status') {
+    const own = rows.find((row) => row[4] === 's' + d.student);
+    return { open: r.open && rows.length < LIMIT, habitat: r.habitat, ...(own ? receipt_(own) : {}) };
+  }
+  const known = Number.isInteger(d.known) && d.known >= 0 && d.known <= rows.length ? d.known : 0;
+  const n = Math.min(4, rows.length - known);
+  const data = n ? log.getRange(known + 2, 7, n, CHUNKS).getValues() : [];
+  return {
+    ...r,
+    total: rows.length,
+    works: rows.slice(0, known + n).map((row, i) => ({
+      kind: row[5],
+      visible: row[2] === '공개',
+      art: i < known ? undefined : data[i - known].map((s) => s.slice(1)).join(''),
+    })),
+  };
+}

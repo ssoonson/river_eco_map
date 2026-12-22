@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ko" class="guide">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>수업 연결 안내 · 우리 반 생태관</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="logo.svg" />
+  </head>
+  <body>
+    <main>
+      <h1><img src="logo.svg" alt="" />우리 반 생태관 연결하기</h1>
+      <p>
+        선생님 PC에서 처음 한 번만 설정하세요. 개인 구글 계정과 전용 수업
+        관리표가 필요해요.
+      </p>
+      <div class="help">
+        설정 중에는 전자칠판 화면 공유를 꺼 주세요. 관리표는 비공개로 두고,
+        학생들에게는 수업을 열고 난 뒤에 나오는 QR만 보여 주세요.
+      </div>
+      <h2>1. 관리표에 코드 붙여넣기</h2>
+      <p>
+        ‘우리 반 생태관 · 교사용 수업 관리’ 시트를 열고
+        <strong>확장 프로그램 → Apps Script</strong>를 선택하세요. 새 프로젝트의
+        Code.gs에 있는 기본 예제만 지우고 아래 코드를 붙여넣은 뒤 저장하세요.
+      </p>
+      <button class="teal" disabled id="copy">설치 코드 복사</button>　<a
+        href="Code.gs.txt"
+        target="_blank"
+        rel="noopener"
+        >원문 열기 ↗</a
+      >
+      <details id="source">
+        <summary>코드 확인</summary>
+        <pre></pre>
+      </details>
+      <h2>2. setup 실행하기</h2>
+      <p>
+        위쪽 함수 목록에서 <strong>setup</strong>을 고르고 실행하세요. 본인이
+        붙여넣은 프로젝트인지 확인하고 권한을 검토하세요. 스프레드시트에 쓰고
+        만료된 작품을 매시간 정리하는 데 쓰여요. 실행을 마치면 ‘교사 설정’ 탭의
+        B5에 관리 키가 생겨요.
+      </p>
+      <h2>3. 웹 앱으로 배포하기</h2>
+      <p>
+        <strong>배포 → 새 배포 → 유형 선택 ⚙ → 웹 앱</strong>을 선택하세요. 실행
+        사용자는 <strong>나</strong>, 액세스 권한은 로그인 없이 접속할 수 있는
+        <strong>모든 사용자</strong>로 설정하고 배포하세요.
+      </p>
+      <p>
+        웹 앱 URL 중 <strong>/exec</strong>로 끝나는 주소를 복사해 ‘교사 설정’
+        탭 B6에 붙여 두세요. 이 주소로 외부 요청이 들어오면 선생님 계정에서
+        코드가 실행돼요. 학생은 활성 수업 QR이 있어야 제출할 수 있어요.
+      </p>
+      <h2>4. 참여 QR 띄우기</h2>
+      <p>
+        <a href="./">생태관</a>에서 물속 또는 강변 전체를 고르고
+        <strong>수업 시작</strong>을 누르세요. 본인이 배포한 웹 앱 URL(B6)과
+        관리 키(B5)를 넣고 연결한 뒤 <strong>참여 QR 만들기</strong>를 누르세요.
+        새로고침해도 다시 연결하면 열려 있는 수업으로 돌아와요.
+      </p>
+      <p>
+        전자칠판에 QR을 띄우고 갤럭시 탭 카메라로 찍어 보세요.
+        <a href="animals.pdf">도안 39종</a> 중 한 장을 촬영하고 확인 후 전송하면
+        <strong>작품 관리</strong>에서 공개할 수 있어요. 한 수업에 최대 25개,
+        브라우저당 한 작품이에요. 시험 제출을 했다면 종료 후 새 QR로 수업을
+        시작하세요.
+      </p>
+      <div class="help">
+        사진에서 잘라낸 그림, 동물 종류, 임의 번호와 제출 시각을 기록해요.
+        이름과 얼굴이 없도록 확인해 주세요. 수업 종료 시 작품 셀을 지우며,
+        4시간이 지난 수업은 매시간 정리해요. Google 버전 기록에는 남을 수
+        있어요.
+      </div>
+      <details>
+        <summary>연결에 문제가 있나요?</summary>
+        <p>
+          학생에게 로그인 창이 나오면 웹 앱 액세스 권한을 확인하세요. 수정한
+          코드는 배포 관리에서 새 버전으로 업데이트해야 해요. 학교 인터넷에서
+          script.google.com과 script.googleusercontent.com을 이용할 수 있어야
+          해요. 여러 명이 동시에 보낼 때는 잠시 기다렸다가 같은 브라우저로 다시
+          시도하세요.
+        </p>
+      </details>
+      <a class="back" href="./">← 생태관으로 돌아가기</a>
+    </main>
+    <script>
+      const button = document.querySelector("button"),
+        pre = document.querySelector("pre");
+      fetch("Code.gs.txt")
+        .then((r) => {
+          if (!r.ok) throw Error();
+          return r.text();
+        })
+        .then((code) => {
+          pre.textContent = code;
+          button.disabled = false;
+          button.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(code);
+              button.textContent = "코드를 복사했어요";
+            } catch {
+              document.querySelector("details").open = true;
+              window.getSelection().selectAllChildren(pre);
+              button.textContent = "선택한 코드를 복사하세요";
+            }
+          };
+        })
+        .catch(() => (button.textContent = "원문에서 복사해 주세요"));
+    </script>
+  </body>
+</html>

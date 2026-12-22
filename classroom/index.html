@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#007d85" />
+    <title>우리 반 생태관</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="logo.svg" />
+    <script>
+      if (!new URLSearchParams(location.search).has('join')) {
+        const qr = document.createElement('script');
+        qr.src = 'vendor/qrcode.js';
+        document.head.append(qr);
+      }
+    </script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <main id="water" hidden>
+      <div id="backdrop"></div>
+      <canvas id="pool" aria-label="동물들이 움직이는 우리 반 생태관"></canvas>
+      <header>
+        <div class="brand"><img src="logo.svg" alt="" />우리 반 생태관</div>
+        <div id="modes" role="group" aria-label="생태 환경">
+          <button data-mode="water">물속</button>
+          <button data-mode="river">강변 전체</button>
+        </div>
+        <nav>
+          <button id="print" data-icon="printer" title="도안 인쇄"><span>도안 인쇄</span></button>
+          <button id="background" data-icon="images" title="배경 바꾸기">
+            <span>배경 바꾸기</span>
+          </button>
+          <button id="classroom" class="teal"></button>
+        </nav>
+      </header>
+      <footer>
+        <div class="place"><span id="place"></span><span id="count"></span></div>
+        <div class="tools">
+          <button id="pause"></button><button id="sound"></button><button id="numbers"></button
+          ><button id="full"></button>
+        </div>
+        <button id="add" class="yellow"></button>
+      </footer>
+    </main>
+    <section id="student" hidden></section>
+    <dialog id="modal" aria-labelledby="title"></dialog>
+    <div id="notice" role="status"></div>
+    <div id="sheet"></div>
+  </body>
+</html>
