@@ -97,30 +97,12 @@ const err = (e) =>
 const query = new URLSearchParams(location.search);
 let habitat = query.get('habitat') === 'river' ? 'river' : 'water';
 const mixed = () => habitat === 'river';
-const demos = {};
+const localWorks = { water: [], river: [] };
 const names = { ...oldNames, ...Object.fromEntries(guide.map((a) => [a.id, a.name])) };
 const sheet = (k) => (byId[k] ? worksheet(k) : oldSheet(k));
 function switchHabitat(mode) {
   habitat = mode;
   document.body.classList.toggle('river', mixed());
-  if (!demos[mode]) {
-    const roster = mixed()
-      ? [
-          ['swallow', 0],
-          ['swallow', 3],
-          ['swallow', 2],
-          ['otter', 1],
-          ['otter', 5],
-          ['otter', 4],
-          ['fish', 0],
-          ['fish', 1],
-          ['fish', 2],
-          ['fish', 3],
-        ]
-      : [0, 4, 1, 2, 3, 6, 5].map((i) => ['fish', i]);
-    demos[mode] = roster.map(([kind, index], i) => ({ num: i + 1, kind, sprite: example(kind, index) }));
-  }
-  demo = demos[mode];
   for (const btn of document.querySelectorAll('[data-mode]')) {
     btn.setAttribute('aria-pressed', btn.dataset.mode === mode);
   }
@@ -236,16 +218,14 @@ function backgrounds() {
 }
 let room = null,
   works = [],
-  demo = [],
   total = 0,
   accepting = true,
   review = false;
 function render() {
-  const items = room ? works.filter((w) => w.visible) : demo;
+  const items = room ? works.filter((w) => w.visible) : localWorks[habitat];
   $('#modes').hidden = !!room;
   setWorks(items);
-  $('#count').innerHTML =
-    icon('fish') + (room ? items.length + '마리' : '예시 ' + items.length + '마리');
+  $('#count').innerHTML = icon('fish') + items.length + '마리';
   action('classroom', 'qr-code', room ? '참여 QR' : '수업 시작');
   action(
     'add',
@@ -626,11 +606,12 @@ function confirmAnimal(sprite, kind, pic, points) {
   $('#again').onclick = () => shoot(kind);
   $('#send').onclick = async (e) => {
     if (!join) {
-      if (demo.length >= 25) demo.pop();
-      demo.push({ sprite, kind, num: demo.length + 1, until: performance.now() + 5500 });
+      const drawings = localWorks[habitat];
+      if (drawings.length >= 25) drawings.pop();
+      drawings.push({ sprite, kind, num: drawings.length + 1, until: performance.now() + 5500 });
       modal.close();
       render();
-      notice('내 그림은 ' + demo.length + '번이에요!');
+      notice('내 그림은 ' + drawings.length + '번이에요!');
       return;
     }
     const btn = e.currentTarget;
