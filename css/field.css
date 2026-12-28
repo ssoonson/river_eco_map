@@ -194,3 +194,19 @@ summary { cursor: pointer; font-family: var(--head); padding: 9px 0; }
   .study-pair figcaption { padding:4px; }
   .study-question { font-size:16px; }
 }
+#trailSpecies { max-width:min(47vw,220px); }
+.bridge-action { max-width:calc(100% - 125px); }
+.bridge-action span { overflow-wrap:anywhere; }
+@media(max-width:600px) {
+  .bridge-tools .river-picker { order:1; flex:1; min-width:0; white-space:nowrap; }
+  .bridge-tools .river-picker select { flex:1; width:0; min-width:0; padding:4px; }
+  .bridge-tools .river-picker:first-of-type { flex-basis:45%; }
+  .bridge-tools .river-picker:last-of-type { flex-basis:52%; }
+}
+
+#gateDialog { width:min(92vw,390px); padding:24px; background:var(--paper); color:var(--ink); border:0; border-radius:20px; word-break:keep-all; }
+#gateDialog::backdrop { background:rgba(20,40,30,.55); }
+#gateDialog h2 { font-size:23px; margin:0; }
+#gateDialog p { margin:12px 0 20px; line-height:1.55; }
+#gateDialog form div { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+#gateDialog .btn { padding:9px 14px; min-height:44px; font-size:17px; }

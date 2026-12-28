@@ -75,7 +75,9 @@ function markerLabel(map){
 // ---------- 전역 상태 ----------
 let renderer, scene, camera, clock, wrap, inited = false, running = false;
 let sun;
-const waterTime={value:0};
+const waterTime={value:0},waterOpacity={value:1};
+let observing=null;
+const gateDialog=$("#gateDialog");
 let reflectBank;
 const painted={};
 const player = { x: 134, z: 108, y: 0, yaw: 0.25, pitch: -0.05 };
@@ -251,7 +253,7 @@ function makeGround() {
   const [sx,sz]=habitats.soebaengno.at;
   const shoal=[[sx,sz,.66],[sx-1.3,creekLocation(sx-1.3).z,.42],[sx+2,creekLocation(sx+2).z,.34]];
   const waterMat=new THREE.ShaderMaterial({
-    uniforms:{clockTime:waterTime,panorama:{value:painted.sky},bankImage:{value:null},bankProjection:{value:new THREE.Matrix4()},shoal:{value:shoal.map(([x,z,r])=>new THREE.Vector3(x,z,r))}},
+    uniforms:{waterOpacity,clockTime:waterTime,panorama:{value:painted.sky},bankImage:{value:null},bankProjection:{value:new THREE.Matrix4()},shoal:{value:shoal.map(([x,z,r])=>new THREE.Vector3(x,z,r))}},
     transparent:true,depthWrite:false,side:THREE.DoubleSide,
     vertexShader:`
       #ifndef POND_SURFACE
@@ -268,7 +270,7 @@ function makeGround() {
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
       }`,
     fragmentShader:`
-      uniform float clockTime;uniform sampler2D panorama;uniform sampler2D bankImage;uniform mat4 bankProjection;uniform vec3 shoal[3];varying float waterColumn;varying vec3 wp;
+      uniform float waterOpacity;uniform float clockTime;uniform sampler2D panorama;uniform sampler2D bankImage;uniform mat4 bankProjection;uniform vec3 shoal[3];varying float waterColumn;varying vec3 wp;
       ${RiverScenery.skyGLSL}
       void main(){
         float depth=waterColumn;
@@ -308,7 +310,7 @@ function makeGround() {
         vec3 col=mix(body,env,f/max(.001,alpha));
         col+=wake*detail*vec3(.30,.33,.27);
         col+=vec3(.82,.75,.59)*pow(max(dot(reflect(-normalize(vec3(-.56,1.,.48)),n),v),0.),96.);
-        gl_FragColor=vec4(col,alpha*smoothstep(0.,max(.075,fwidth(depth)),depth));
+        gl_FragColor=vec4(col,alpha*waterOpacity*smoothstep(0.,max(.075,fwidth(depth)),depth));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -359,13 +361,18 @@ function makeGround() {
   bankStones.count=count;bankStones.receiveShadow=true;scene.add(bankStones);
   // 계곡 바위
   const upperRocks=new THREE.InstancedMesh(stoneShape,shoreStone,60);
+  const clearings=SPECIES.filter(sp=>streamX[sp.id]).map(sp=>wildlifeSite(sp).at);
+  clearings.push(habitats.pirami.at,habitats.gaje.at);
+  let rockCount=0;
   for (let i = 0; i < 60; i++) {
     const t = .08+rnd() * 0.31, pt = curve.getPoint(t), side = rnd() < 0.5 ? -1 : 1, tg = curve.getTangent(t);
     const r = .24 + rnd() * .58, off = geoMap.creekWidth(pt.x)*(.45+rnd()*.84);
     const x = pt.x - tg.z * off * side, z = pt.z + tg.x * off * side;
+    if(clearings.some(([px,pz])=>Math.hypot(px-x,pz-z)<r+1.05))continue;
     pebble.position.set(x,terrainY(x,z)+.17*r,z);pebble.rotation.set(rnd()*.23,rnd()*6,0);
-    pebble.scale.set(r,.46*r,r*(.62+.09*(i%5)));pebble.updateMatrix();upperRocks.setMatrixAt(i,pebble.matrix);
+    pebble.scale.set(r,.46*r,r*(.62+.09*(i%5)));pebble.updateMatrix();upperRocks.setMatrixAt(rockCount++,pebble.matrix);
   }
+  upperRocks.count=rockCount;
   upperRocks.castShadow=upperRocks.receiveShadow=true;scene.add(upperRocks);
 
   // 연못
@@ -784,7 +791,18 @@ function clearInput(){
   keys.clear();joy.x=joy.y=0;joy.active=false;$("#joystick .knob").style.transform="";clearJourney();
 }
 function enterTrail(gate){
-  blockedGate=gate.id;mapOrigin=gate.id;clearInput();
+  if(gateDialog.open||observing)return;
+  blockedGate=gate.id;clearInput();
+  $("#gateQuestion").textContent=gate.name+" 3D 산책길로 이동할까요?";
+  gateDialog.returnValue="stay";
+  gateDialog.addEventListener("close",()=>{
+    if(!running||gateDialog.returnValue!=="enter")return;
+    mapOrigin=gate.id;
+    switchToTrail(gate);
+  },{once:true});
+  gateDialog.showModal();
+}
+function switchToTrail(gate){
   const select=$("#riverSite");
   if(select.value!==gate.id){select.value=gate.id;select.dispatchEvent(new Event("change"));}
   App.switchTab("bridge3d");
@@ -830,7 +848,7 @@ function detour(from,finish){
   return null;
 }
 function guideTo(gate){
-  if(!gate)return;
+  if(!gate||gateDialog.open||observing)return;
   $("#exStart").classList.remove("show");
   clearInput();
   $("#worldDestination").value=gate.id;
@@ -885,14 +903,14 @@ function stepJourney(dt){
 }
 // ---------- 생물 자리 ----------
 // Model origins and bank-side observation points are distinct at the water's edge.
-function creekHabitat(model,x,side=1){
-  const c=creekLocation(x),at=[x+c.nx*.65*side,c.z+c.nz*.65*side];
-  return {model,at,bank:[x+c.nx*(geoMap.creekWidth(x)+1)*side,c.z+c.nz*(geoMap.creekWidth(x)+1)*side]};
+function creekHabitat(model,x,offset=.65){
+  const c=creekLocation(x),at=[x+c.nx*offset,c.z+c.nz*offset];
+  return {model,at,bank:[x+c.nx*(geoMap.creekWidth(x)+1),c.z+c.nz*(geoMap.creekWidth(x)+1)]};
 }
 const reedsAt=geoMap.point(144,176);
 const habitats={
   soebaengno:{...creekHabitat("egret",bridgeX-10),elevation:.05},
-  pirami:creekHabitat("chubs",trailPoints.midstream[0]),
+  pirami:creekHabitat("chubs",trailPoints.midstream[0],0),
   gaje:creekHabitat("crayfish",trailPoints.valley[0]),
   sudal:creekHabitat("otter",trailPoints.mouth[0]),
   gaegaebi:{model:"warbler",at:reedsAt,bank:reedsAt,elevation:height(...reedsAt)},
@@ -911,12 +929,17 @@ function makeResident(h){
     stone.scale.set(.76,.29,.61);stone.position.y=h.model==="egret"?-.26:-.33;host.add(stone);
   }
   const animal=BridgeModels[h.model](host,0,0,terrain);
+  // Bridge models report their focus in host coordinates except those using getWorldPosition.
+  if(!["egret","lotus","warbler"].includes(h.model)){
+    const local=animal.focus,point=new THREE.Vector3();
+    animal.focus=()=>host.localToWorld(point.copy(local()));
+  }
   animal.animate(0);return {host,animal};
 }
 // Along the creek, place the animal relative to the same curved centreline as the water mesh.
 const streamX={beodeulchi:286,gaetbeodeul:264,daseulgi:278.5,gangdorae:291,dorongnyong:270,norang:281,
-  galgyeoni:204,mireo:222,dalppuri:198,haru:217,nalodorae:228,muljamjari:208,
-  waegari:172,huinbyam:163,mulchongsae:179,gomari:193,sogeumjaengi:198,nuchi:63,baemjangeo:73,gamaugi:56};
+  galgyeoni:204,mireo:222,dalppuri:198,haru:217,nalodorae:232,muljamjari:208,
+  waegari:172,huinbyam:163,mulchongsae:179,gomari:193,sogeumjaengi:188.8,nuchi:63,baemjangeo:73,gamaugi:59};
 function creekLocation(x){
   const i=channel.findIndex(p=>p.x<=x),a=channel[i-1],b=channel[i];
   const dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz);
@@ -928,14 +951,16 @@ function wildlifeSite(sp,zone,i){
   if(streamX[id]){
     const c=creekLocation(streamX[id]);
     const wet=sp.cat==="fish"||WorldWildlife.swimmers.has(id)||["sogeumjaengi","haru","gangdorae","nalodorae","daseulgi","waegari"].includes(id);
-    const bank=[c.x+c.nx*4.4,c.z+c.nz*4.4],off=wet?.55:3.7;
+    const bank=[c.x+c.nx*4.4,c.z+c.nz*4.4],off=sp.cat==="fish"?.08:wet?.45:3.7;
     const at=[c.x+c.nx*off,c.z+c.nz*off];
     const stone=["daseulgi","gangdorae","nalodorae","haru","waegari","dorongnyong","norang","gamaugi"].includes(id);
     const perch=id==="mulchongsae";
     return {at,bank,elevation:wet?c.level:groundY(...at),stone,perch,submerged:wet&&sp.cat==="bug"&&id!=="sogeumjaengi"};
   }
   if(zone==="nakdong"){
-    const x=Math.max(PIER.x0+1.3,PIER.x1-5-i*3.25),side=i%2?1:-1;
+    // Spread both rows along the submerged end of the pier, leaving the carp its own spot.
+    const side=i%2?1:-1,row=Math.floor((i-1)/2);
+    const x=PIER.x0+1.15+row*2.27+(side===1&&row>0?2.27:0);
     return {at:[x,PIER.z+side*(PIER.hw+1.15)],bank:[x,PIER.z+side*(PIER.hw-.9)],elevation:WATER_LEVEL};
   }
   if(zone==="wetland"){
@@ -947,21 +972,6 @@ function wildlifeSite(sp,zone,i){
   const at=({galdae:[122,183],eoksae:[154,165],gasibak:[146,207],gorani:[163,191],keungireogi:[124,210]})[id];
   const position=geoMap.point(...at);
   return {at:position,bank:position,elevation:groundY(...position)};
-}
-function localResident(sp,h){
-  const host=new THREE.Group();host.position.set(h.at[0],h.elevation,h.at[1]);scene.add(host);
-  const animal=WorldWildlife.create(host,sp);
-  if(h.stone){
-    const radius=sp.cat==="bird"?.36:.13,top=h.submerged?-.045:.11;
-    const rock=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),new THREE.MeshStandardMaterial({map:painted.stone,color:"#a9a093",roughness:.90}));
-    rock.scale.set(radius,.16,radius*.77);rock.position.y=top-.145;host.add(rock);animal.root.position.y=top;
-  }
-  if(h.perch){
-    const branch=new THREE.Mesh(new THREE.CylinderGeometry(.017,.040,.86,9),new THREE.MeshStandardMaterial({color:"#776a53"}));
-    branch.rotation.z=.25;branch.position.set(.10,.40,0);host.add(branch);animal.root.position.y=.81;
-  }
-  if(sp.id==="muljamjari"||sp.id==="silsamjari")animal.root.position.y=.43;
-  animal.animate(0);return {host,animal};
 }
 const tracks={fish:"물결",bird:"깃털",bug:"작은 자국",frog:"물가 흔적",mammal:"발자국",plant:"잎사귀"};
 function makeSpots(){
@@ -987,9 +997,9 @@ function makeSpots(){
   const signsOfLife={bird:plume,mammal:prints,bug:prints,frog:prints,plant:tuft};
   const ringShape=new THREE.RingGeometry(.57,.60,40),ringMat=new THREE.MeshBasicMaterial({color:"#ffe066",transparent:true,opacity:.53,depthWrite:false});
   for(const zone of ZONES){
-    SPECIES.filter(sp=>sp.places[0]===zone.id).forEach((sp,i)=>{
+    WorldWildlife.atSite(zone.id).forEach((sp,i)=>{
       const original=habitats[sp.id],h=original||wildlifeSite(sp,zone.id,i);
-      const resident=original?makeResident(h):localResident(sp,h);
+      const resident=original?makeResident(h):WorldWildlife.resident(scene,sp,h,painted.stone);
       let [x,z]=h.bank;
       if(!walkable(x,z)){
         let bank;
@@ -1180,7 +1190,7 @@ function update(dt) {
     currentZone = zone;
     const b = $("#zoneBanner");
     if (zone) {
-      const list = SPECIES.filter((s) => s.places[0] === zone.id);
+      const list = WorldWildlife.atSite(zone.id);
       const got = list.filter((s) => found.has(s.id)).length;
       b.innerHTML = `<b>${zone.icon} ${esc(zone.name)}</b><span>${esc(zone.intro)}</span><em>찾은 생물 ${got} / ${list.length}</em>`;
       b.style.setProperty("--r", RIVERS[zone.river].color);
@@ -1229,7 +1239,10 @@ function updateCamera(dt, snap = false) {
 
 function look(s) {
   clearInput();
-  openSpecies(s.sp, { discover: true });
+  if(observing||gateDialog.open||$("#speciesDialog").open)return;
+  observing={spot:s,start:clock.elapsedTime};
+  $("#lookBtn").hidden=true;
+  $("#worldStatus").textContent=byId[s.sp].name+" 관찰 중…";$("#worldStatus").hidden=false;
   nearSpot = undefined; currentZone = undefined;
 }
 
@@ -1237,27 +1250,39 @@ function look(s) {
 function frame() {
   frameId=0;if (!running||document.hidden) return;
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
-  if (!$("#speciesDialog").open && !$("#exStart").classList.contains("show")) update(dt);
+  if (!observing&&!gateDialog.open&&!$("#speciesDialog").open && !$("#exStart").classList.contains("show")) update(dt);
   if(!running)return;
-  updateCamera(dt);
+  if(!observing)updateCamera(dt);
   waterTime.value=t;
   spots.forEach((s) => {
     const d=Math.hypot(s.x-player.x,s.z-player.z);
     s.resident.host.visible=d<48;
     if(s.resident.host.visible)s.resident.animal.animate(t);
-    s.g.visible=d<28;
+    s.g.visible=!observing&&d<28;
     s.ring.scale.setScalar(1 + Math.sin(t * 3 + s.phase) * 0.08);
 
   });
-  positionLabels();
-  reflectBank(t);
+  waterOpacity.value=observing?.23:1;
+  if(observing){
+    const {spot}=observing;
+    explorer.root.visible=false;
+    WorldWildlife.closeup(spot.resident.animal,byId[spot.sp],camera,camera.position,observationPoint);
+    camera.lookAt(observationPoint);
+  }else{
+    positionLabels();reflectBank(t);
+  }
   renderer.render(scene, camera);
   drawMini();
+  if(observing&&t-observing.start>=2.6){
+    const id=observing.spot.sp;
+    observing=null;$("#worldStatus").hidden=true;nearSpot=undefined;
+    openSpecies(id,{discover:true});
+  }
   frameId=requestAnimationFrame(frame);
 }
 
 // Label sizes and collision tests use CSS pixels, including on a high-DPI tablet.
-const labelPoint=new THREE.Vector3(),labelUp=new THREE.Vector3(),headPixel=new THREE.Vector3(),footPixel=new THREE.Vector3(),labelCandidates=[];
+const observationPoint=new THREE.Vector3(),labelPoint=new THREE.Vector3(),labelUp=new THREE.Vector3(),headPixel=new THREE.Vector3(),footPixel=new THREE.Vector3(),labelCandidates=[];
 function positionLabels(){
   const w=renderer.domElement.clientWidth,h=renderer.domElement.clientHeight;
   if(!w||!h)return;
@@ -1321,7 +1346,7 @@ function setView(v) {
 }
 function bindInput() {
   window.addEventListener("keydown", (e) => {
-    if (!running || $("#speciesDialog").open || $("#exStart").classList.contains("show") || e.target.closest("input, textarea, select")) return;
+    if (!running || observing || gateDialog.open || $("#speciesDialog").open || $("#exStart").classList.contains("show") || e.target.closest("input, textarea, select")) return;
     const k = KEYMAP[e.key];
     if (k) { e.preventDefault();if(journey)clearJourney();keys.add(k); }
     if ((e.key === "Enter" || e.key === " " || e.key === "e" || e.key === "E") && nearSpot && !e.target.closest("button")) { e.preventDefault(); look(nearSpot); }
@@ -1336,13 +1361,13 @@ function bindInput() {
   const ray = new THREE.Raycaster();
   cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, id: e.pointerId }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener("pointermove", (e) => {
-    if (!drag || drag.id !== e.pointerId) return;
+    if (observing||gateDialog.open||!drag || drag.id !== e.pointerId) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
     player.yaw -= dx * 0.006;
     player.pitch = Math.max(-0.6, Math.min(0.5, player.pitch - dy * 0.004));
   });
   cv.addEventListener("pointerup", (e) => {
-    if (!drag) return;
+    if (!drag||observing||gateDialog.open) {drag=null;return;}
     const moved = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
     drag = null;
     if (moved > 8) return;
@@ -1406,7 +1431,7 @@ function bindInput() {
   $("#lookBtn").addEventListener("click", () => nearSpot && look(nearSpot));
   $("#viewBtn").addEventListener("click", () => setView(view === "first" ? "third" : "first"));
   $("#exGo").addEventListener("click", () => { $("#exStart").classList.remove("show");cv.focus({preventScroll:true}); });
-  $("#exHelp").addEventListener("click", () => {clearInput();$("#exStart").classList.add("show");});
+  $("#exHelp").addEventListener("click", () => {if(observing)return;clearInput();$("#exStart").classList.add("show");});
 }
 
 function init() {
@@ -1449,7 +1474,7 @@ document.addEventListener("tab-shown", (e) => {
     try { init(); } catch (err) { inited = false; console.error(err); $("#exLoading").textContent = "3D 탐험을 열 수 없어요. 다른 브라우저(크롬·엣지·사파리 최신)로 열어 주세요."; return; }
     resize();syncEntry();
     if (!running&&!document.hidden) {running=true;clock.getDelta();frameId=requestAnimationFrame(frame);}
-  } else if(inited){running=false;cancelAnimationFrame(frameId);frameId=0;clearInput();}
+  } else if(inited){running=false;observing=null;if(gateDialog.open)gateDialog.close("stay");cancelAnimationFrame(frameId);frameId=0;clearInput();}
 });
 document.addEventListener("visibilitychange",()=>{
   if(!inited||!$("#tab-walk").classList.contains("active"))return;

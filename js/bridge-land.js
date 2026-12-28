@@ -108,9 +108,9 @@ window.BridgeLand = (() => {
 
     // Water is transparent near the banks. Moving normals pick up the panorama and sunlight.
     const rippleStones=[[perch.x,perch.z,.76],[shore(4.4)+1.17,4.4,.40],[shore(-2.1)+1.45,-2.1,.55],[shore(6.8)+.99,6.8,.30]];
-    const waterMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:time,bankView:{value:null},probeAt:{value:new T.Vector3()},wakeRocks:{value:rippleStones.map(([x,z,r])=>new T.Vector3(x,z,r))}},
+    const waterMat=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uTime:time,waterOpacity:{value:1},bankView:{value:null},probeAt:{value:new T.Vector3()},wakeRocks:{value:rippleStones.map(([x,z,r])=>new T.Vector3(x,z,r))}},
       vertexShader:`attribute float waterDepth; varying float column; varying vec3 wp; void main(){column=waterDepth;wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-      fragmentShader:`uniform float uTime; uniform samplerCube bankView;uniform vec3 probeAt; uniform vec3 wakeRocks[4]; varying float column; varying vec3 wp;
+      fragmentShader:`uniform float waterOpacity; uniform float uTime; uniform samplerCube bankView;uniform vec3 probeAt; uniform vec3 wakeRocks[4]; varying float column; varying vec3 wp;
         void main(){if(column<=0.)discard;float depth=1.-exp(-column*1.25);vec2 p=wp.xz,flow=p;
           float footprint=max(length(dFdx(p)),length(dFdy(p)));
           float detail=1.-smoothstep(.035,.16,footprint);
@@ -149,7 +149,7 @@ window.BridgeLand = (() => {
           float glint=pow(max(0.,dot(reflect(-normalize(vec3(-.56,1.,.48)),n),v)),94.);
           vec3 col=mix(body,env,f/max(.001,alpha));
           col+=vec3(.26,.29,.23)*wake*detail+vec3(.96,.83,.61)*glint;
-          gl_FragColor=vec4(col,alpha*smoothstep(0.,max(.075,fwidth(column)),column));
+          gl_FragColor=vec4(col,alpha*waterOpacity*smoothstep(0.,max(.075,fwidth(column)),column));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`});
@@ -212,6 +212,9 @@ window.BridgeLand = (() => {
       const ledge=add(boulder,rocks,anchor.x,ledgeY-.88*.24,anchor.z);
       ledge.scale.set(.94,.24,.89);
     }
+    // Leave a clear view from the path to each observation point.
+    const slots=WorldWildlife.trailSlots.slice(0,WorldWildlife.atSite(site).length-1);
+    const reserved=(x,z)=>Math.abs(x-shore(z)-.8)<2.15&&slots.some(p=>Math.abs(z-p)<1.35);
     const stones=[];
     for(let i=0;i<900;i++){
       const z=rnd()*102-53,x=shore(z)-.7+rnd()*8,r=.045+Math.pow(rnd(),3)*.38;
@@ -241,7 +244,7 @@ window.BridgeLand = (() => {
         stones.push([x,height(x,z)+.2,z,.62,.52,.74,.05,i,.12]);
       }
     }
-    instances(boulder,rocks,stones);
+    instances(boulder,rocks,stones.filter(([x,,z])=>!reserved(x,z)));
     const borders=[],reedBeds=[];
     const nearby=bridge?[[-6.8,9.2,1.53,-.2],[-8,-6.5,1.28,-.85],[shore(11.9)+.11,11.9,.95,.14]]:
       [[pathX(-4)-4.4,-4,valley?1.25:1.05,.45]];
@@ -281,12 +284,12 @@ window.BridgeLand = (() => {
         reedBeds.push([x,height(x,z),z,.84,h,.84,0,rnd()*6.28,0]);
       }
     }
-    if(reedBeds.length)instances(RiverScenery.reedClump(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),reedBeds);
+    if(reedBeds.length)instances(RiverScenery.reedClump(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),reedBeds.filter(([x,,z])=>!reserved(x,z)));
     if(pond){
       const leaves=[],buds=[],stems=[];
       for(let i=0;i<190;i++){
         const z=rnd()*58-32,x=shore(z)+1+rnd()*Math.max(.5,farBank(z)-shore(z)-1.7);
-        if(Math.hypot(x-anchor.x,z-anchor.z)<.48)continue;
+        if(reserved(x,z)||Math.hypot(x-anchor.x,z-anchor.z)<.48)continue;
         const y=waterLevel(z),r=.15+rnd()*.32,tilt=rnd()*.16;
         leaves.push([x,y+.045,z,r,r,r*.93,tilt,rnd()*6,tilt]);
         if(i%5===0){stems.push([x,y+.14,z,.009,.40,.009,0,0,0]);const size=.6+.22*Math.cos(i);buds.push([x,y+.34,z,size,size,size,.09,i,0]);}
@@ -346,7 +349,7 @@ window.BridgeLand = (() => {
     }
     vegetation(textures.shrub,shrubs,false);
     const tussocks=meadow.filter((_,i)=>i%3===0).map(([x,y,z,w,h,,,angle])=>[x,y-h*.47,z,w*1.45,h*1.8,w*1.45,0,angle,0]);
-    instances(RiverScenery.grassTuft(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),tussocks.concat(borders));
+    instances(RiverScenery.grassTuft(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),tussocks.concat(borders).filter(([x,,z])=>!reserved(x,z)));
     instances(new T.IcosahedronGeometry(1,0),rough("#ffdb74"),blossoms);
 
     // Capture only stationary scenery, once per site. Six small faces serve every walking frame.
@@ -358,7 +361,7 @@ window.BridgeLand = (() => {
     waterMat.uniforms.bankView.value=target.texture;
     waterMat.uniforms.probeAt.value.copy(probe.position);
     waterMat.addEventListener("dispose",()=>target.dispose());
-    return {ground, solids, solidMeshes, shore, farBank, pathX, height, waterLevel, anchor, ledgeY, update(t,contacts){time.value=t;if(bridge&&contacts){feet[0].copy(contacts[0]);feet[1].copy(contacts[1]);}}};
+    return {ground,stoneMap:textures.stone,waterOpacity:waterMat.uniforms.waterOpacity, solids, solidMeshes, shore, farBank, pathX, height, waterLevel, anchor, ledgeY, update(t,contacts){time.value=t;if(bridge&&contacts){feet[0].copy(contacts[0]);feet[1].copy(contacts[1]);}}};
   }
   return {build,perch,clearance:RiverScenery.clearance};
 })();

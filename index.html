@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/field.css">
+  <link rel="stylesheet" href="css/field.css?v=wildlife2">
   <link rel="preload" as="image" href="images/student-walk.webp">
 </head>
 <body>
@@ -106,6 +106,9 @@
             <option value="nakdong">7. 낙동강 강가</option>
           </select>
         </label>
+        <label class="river-picker">관찰 생물
+          <select id="trailSpecies" disabled aria-label="관찰할 생물을 고르면 그곳까지 걸어가요"></select>
+        </label>
         <button type="button" id="bridgeView">1인칭으로 보기</button>
         <button type="button" id="wholeRiver">물길 전체 탐험 →</button>
       </div>
@@ -148,12 +151,12 @@
         <div class="ex-start" id="exStart">
           <div class="ex-card">
             <h2>🎒 물길 탐험 출발!</h2>
-            <p>화명초등학교 앞에서 화명교를 건너 물가 산책로를 따라가 보세요. 대천천 끝에서 넓은 낙동강을 만나요.<br>초록색 표지판에 다가가면 그곳의 3D 산책길로 들어가요.</p>
+            <p>화명초등학교 앞에서 화명교를 건너 물가 산책로를 따라가 보세요. 대천천 끝에서 넓은 낙동강을 만나요.<br>초록색 표지판에서 그곳의 3D 산책길로 이동할지 선택할 수 있어요.</p>
             <ul>
               <li><b>앞으로·뒤로</b> ↑ ↓ 또는 W S · 휴대폰은 왼쪽 아래 동그라미</li>
               <li><b>방향 돌기</b> ← → 또는 A D · 화면을 끌어서 둘러보기</li>
-              <li><b>살펴보기</b> 가까이 가서 Enter·스페이스 · 또는 흔적을 눌러 바로 걸어가기</li>
-              <li><b>길 찾기</b> 목적지를 고르거나 지도에서 장소를 누르면 바로 출발해요. 도착하면 그곳의 3D 산책길이 열려요. 도중에 멈추거나 다른 곳을 골라도 돼요.</li>
+              <li><b>살펴보기</b> 흔적이나 생물을 누르면 가까이 걸어가서 생물을 크게 보여 줘요. 가까이에서는 Enter나 스페이스를 눌러도 돼요.</li>
+              <li><b>길 찾기</b> 목적지를 고르거나 지도에서 장소를 누르면 바로 출발해요. 도착하면 ‘이동하기’ 또는 ‘계속 탐험하기’를 선택해요. 도중에 멈추거나 다른 곳을 골라도 돼요.</li>
               <li><b>지도 읽기</b> 위쪽이 북쪽이에요. 주황색 화살표는 내 위치, 갈색 선은 탐험길이에요. 동쪽의 3번 표지판은 지도 밖 금정산 계곡으로 이어져요. 갈대숲과 연못은 관찰하기 쉽게 공원 안에 모았어요.</li>
               <li><b>시점 바꾸기</b> V 키 또는 오른쪽 위 버튼 (1인칭 ↔ 3인칭)</li>
             </ul>
@@ -215,6 +218,17 @@
     </section>
   </main>
 
+  <dialog id="gateDialog" aria-labelledby="gateQuestion">
+    <form method="dialog">
+      <h2 id="gateQuestion"></h2>
+      <p>산책길에서는 이곳의 생물을 골라 가까이에서 볼 수 있어요.</p>
+      <div>
+        <button class="btn" value="stay" autofocus>계속 탐험하기</button>
+        <button class="btn primary" value="enter">이동하기</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- 생물 카드 -->
   <dialog id="speciesDialog" class="species-dialog" aria-labelledby="speciesTitle">
     <div id="speciesBody"></div>
@@ -234,7 +248,7 @@
   <script src="js/art.js"></script>
   <script src="js/common.js"></script>
   <script src="js/map.js"></script>
-  <script src="js/trail.js"></script>
+  <script src="js/trail.js?v=wildlife2"></script>
   <script src="js/dex.js"></script>
   <script src="js/quiz.js"></script>
   <script src="js/board.js"></script>

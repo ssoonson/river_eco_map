@@ -27,6 +27,23 @@
   let slowFrames=0;
   let observeStart=null, watching=0, lastUI="", stickPointer=null;
   const observe=$("#bridgeObserve"),hint=$("#bridgeHint"),pad=$("#bridgePad"),knob=pad.querySelector(".knob");
+  const picker=$("#trailSpecies");
+  let residents=[],selected;
+  function choose(item){
+    selected=item;subject=item.animal;anchor=item.anchor;picker.value=item.sp.id;lastUI="";
+  }
+  function refreshPicker(){
+    picker.replaceChildren(...residents.map(({sp})=>new Option((App.met.has(sp.id)?"✓ ":"")+sp.name,sp.id)));
+    if(selected)picker.value=selected.sp.id;
+  }
+  picker.onchange=()=>{
+    if(!ready||observeStart!==null)return;
+    const target=residents.find(item=>item.sp.id===picker.value);
+    if(!target)return;
+    stopInput();choose(target);
+    if(near())observeSubject();else approach();
+  };
+  document.addEventListener("found-changed",refreshPicker);
   const near=()=>Math.hypot(person.x-anchor.x,person.z-anchor.z)<=3.45;
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const mapCanvas=$("#bridgeMap"), mapCtx=mapCanvas.getContext("2d");
@@ -53,13 +70,23 @@
   }
   function drawMap(){
     const c=mapCtx;c.drawImage(mapBase,0,0);
-    c.fillStyle="#fff9ce";c.strokeStyle="#4c735b";c.lineWidth=1.5;c.beginPath();c.arc(59+anchor.x*3.65,76+anchor.z*2.4,3.6,0,7);c.fill();c.stroke();
+    for(const item of residents){
+      const active=item===selected;
+      c.fillStyle=active?"#ffb329":App.met.has(item.sp.id)?"#38815b":"#fff9ce";
+      c.strokeStyle=active?"#773816":"#4c735b";c.lineWidth=1.5;c.beginPath();
+      c.arc(59+item.anchor.x*3.65,76+item.anchor.z*2.4,active?4.6:3,0,7);c.fill();c.stroke();
+    }
     c.save();c.translate(59+person.x*3.65,76+person.z*2.4);c.rotate(-person.yaw);c.beginPath();c.moveTo(0,-8);c.lineTo(5,5);c.lineTo(0,2);c.lineTo(-5,5);c.closePath();c.fillStyle="#28583b";c.strokeStyle="#fff";c.lineWidth=2;c.fill();c.stroke();c.restore();
   }
   function setUI(){
     const state=observeStart!==null?"watch":auto?.exit?"journey":near()?"near":auto?.guide?"approach":"far";
     if(lastUI===state)return;lastUI=state;
-    const location=sites[site];
+    const {sp}=selected;
+    const location=selected.main?sites[site]:{
+      far:sp.name+" 관찰 지점은 지도의 주황색 점이에요.",walk:"관찰 지점까지 걷기",
+      guide:sp.name+" 관찰 지점까지 걸어가요.",near:sp.name+" 가까이에 왔어요.",watch:sp.short
+    };
+    picker.disabled=state==="watch";
     const copy={journey:[auto?.exit?sites[neighbor(auto.exit)].name+"로 이어지는 길을 따라가요.":"","멈추기"],far:[location.far,location.walk],approach:[location.guide,"멈추기"],near:[location.near,"🔍 살펴보기"],watch:[location.watch,"관찰 중…"]};
     hint.textContent=copy[state][0];observe.textContent=copy[state][1];observe.disabled=state==="watch";
   }
@@ -69,11 +96,13 @@
   function stopInput(){keys.clear();clearStick();drag=null;auto=null;}
   function observeSubject(){
     if(!near()||observeStart!==null||$("#speciesDialog").open)return;
-    stopInput();observeStart=performance.now();person.yaw=Math.atan2(person.x-anchor.x,person.z-anchor.z);setUI();
+    stopInput();observeStart=performance.now();person.pitch=0;person.yaw=Math.atan2(person.x-anchor.x,person.z-anchor.z);setUI();
   }
   function approach(){
-    const destination={x:terrain.shore(anchor.z)-.85,z:anchor.z+.6,guide:true};
-    walkTo(destination);
+    const destination={x:terrain.shore(anchor.z)-.68,z:anchor.z+.35,guide:true};
+    if(site==="bridge"&&person.z<-20&&anchor.z>-19){
+      walkTo({x:-.62,z:-25.2,guide:true,next:{x:-.62,z:-18.7,guide:true,next:destination}});
+    }else walkTo(destination);
   }
   function walkTo(destination){
     auto=destination;
@@ -118,7 +147,12 @@
     let stride=T.MathUtils.clamp(forward,-1,1)*dt*(forward<0?1.04:1.72);
     if(auto){
       const dx=auto.x-person.x,dz=auto.z-person.z,dist=Math.hypot(dx,dz);
-      if(dist<.24){auto=auto.next||null;stride=0;}
+      if(dist<.24){
+        if(auto.guide&&!auto.next){
+          person.yaw=Math.atan2(person.x-anchor.x,person.z-anchor.z);person.pitch=-.21;
+        }
+        auto=auto.next||null;stride=0;
+      }
       else{
         const diff=wrap(Math.atan2(-dx,-dz)-person.yaw);
         person.yaw+=T.MathUtils.clamp(diff,-3.5*dt,3.5*dt);
@@ -136,6 +170,10 @@
     const travel=Math.hypot(next.x-person.x,next.z-person.z);
     if(auto&&Math.abs(stride)>.005&&travel<.0001)auto=null;
     person.x=next.x;person.z=next.z;
+    if(!auto&&travel>0){
+      const nearest=residents.reduce((best,r)=>Math.abs(r.anchor.z-person.z)<Math.abs(best.anchor.z-person.z)?r:best,selected);
+      if(nearest!==selected&&Math.abs(nearest.anchor.z-person.z)<1.85)choose(nearest);
+    }
     const dir=next.z<oldZ&&next.z<=north+.28?1:next.z>oldZ&&next.z>=south-.28?-1:0;
     if(dir){
       if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
@@ -164,8 +202,10 @@
       aim.set(person.x+dx*4.3+rx*side,y+.88+person.pitch*3.3,person.z+dz*4.3+rz*side);
     }
     eye.y=Math.max(eye.y,terrain.height(eye.x,eye.z)+.36);
-    const closeup=observeStart!==null&&(site!=="bridge"||performance.now()-observeStart>650);
-    if(closeup){
+    const closeup=observeStart!==null&&(site!=="bridge"||!selected.main||performance.now()-observeStart>650);
+    if(closeup&&!selected.main){
+      WorldWildlife.closeup(subject,selected.sp,camera,eye,aim);
+    }else if(closeup){
       const point=subject.focus();
       aim.copy(point);aim.y+=site==="valley"?.055:site==="reeds"?.085:.004;
       eye.copy(aim);
@@ -176,6 +216,7 @@
       eye.y+=view[1];
       eye.z+=view[2]*Math.cos(angle)-view[0]*Math.sin(angle);
     }
+    terrain.waterOpacity.value=closeup?.23:1;
     if(snap){camera.position.copy(eye);focus.copy(aim);}
     else{const k=1-Math.exp(-10*dt);camera.position.lerp(eye,k);focus.lerp(aim,k);}
     const head=new T.Vector3(person.x,y+1.50,person.z);
@@ -200,7 +241,13 @@
     if(!dialog&&observeStart===null){move(dt);if(!ready)return;}
     watching=T.MathUtils.damp(watching,observeStart!==null?1:0,7,dt);
     explorer.root.position.set(person.x,terrain.height(person.x,person.z),person.z);explorer.root.rotation.y=person.yaw+Math.PI;
-    explorer.pose(watching,terrain.height,dt);subject.animate(elapsed);terrain.update(elapsed,explorer.contacts);
+    explorer.pose(watching,terrain.height,dt);
+    for(const item of residents){
+      item.animal.animate(elapsed);
+      item.ring.visible=observeStart===null;
+      item.ring.material.color.set(item===selected?"#ffbe32":App.met.has(item.sp.id)?"#89eab2":"#fff3ae");
+    }
+    terrain.update(elapsed,explorer.contacts);
     updateCamera(dt,!camera.userData.placed);camera.userData.placed=true;
     setUI();drawMap();renderer.render(world,camera);
     if(blendOnFrame){
@@ -208,12 +255,12 @@
       dissolve.animate([{opacity:1},{opacity:0}],{duration:420,easing:"ease-out"});
     }
     if(observeStart!==null&&watching>.9&&now-observeStart>(site==="bridge"?2950:2400)){
-      observeStart=null;openSpecies(sites[site].species,{discover:true});setUI();
+      observeStart=null;openSpecies(selected.sp.id,{discover:true});setUI();
     }
     if(!$("#speciesDialog").open)frameId=requestAnimationFrame(frame);
   }
   function pause(){
-    cancelAnimationFrame(frameId);frameId=0;previous=0;observeStart=null;watching=0;stopInput();
+    cancelAnimationFrame(frameId);frameId=0;previous=0;observeStart=null;watching=0;lastUI="";stopInput();
   }
   function onInput(){
     const canvas=renderer.domElement;
@@ -251,8 +298,12 @@
       const b=canvas.getBoundingClientRect();cursor.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);
       ray.setFromCamera(cursor,camera);
       const hit=ray.intersectObjects([terrain.ground,...terrain.solidMeshes],false)[0];
-      const animalHit=ray.intersectObject(subject.root,true)[0];
-      if(animalHit&&(!hit||animalHit.distance<hit.distance)){if(near())observeSubject();else approach();return;}
+      let target=null,distance=hit?.distance??Infinity;
+      for(const item of residents){
+        const part=ray.intersectObjects([item.animal.root,item.ring],true)[0];
+        if(part&&part.distance<distance){target=item;distance=part.distance;}
+      }
+      if(target){stopInput();choose(target);if(near())observeSubject();else approach();return;}
       if(hit?.object===terrain.ground)auto=insidePath(hit.point.x,hit.point.z);
     });
     canvas.addEventListener("lostpointercapture",()=>{drag=null;});
@@ -286,7 +337,27 @@
       const make={midstream:BridgeModels.chubs,valley:BridgeModels.crayfish,mouth:BridgeModels.otter,reeds:BridgeModels.warbler,wetland:BridgeModels.lotus,nakdong:BridgeModels.carp};
       animal=make[id](scene,x,z,ground);
     }
-    return {scene,ground,animal};
+    const list=WorldWildlife.atSite(id),main=sites[id].species;
+    const items=[{sp:App.byId[main],animal,anchor:ground.anchor,main:true}];
+    list.filter(sp=>sp.id!==main).forEach((sp,i)=>{
+      const z=WorldWildlife.trailSlots[i],edge=ground.shore(z);
+      const swimming=sp.cat==="fish"||WorldWildlife.swimmers.has(sp.id);
+      const stone=["daseulgi","gangdorae","haru","nalodorae","dorongnyong","norang","waegari","gamaugi","redear"].includes(sp.id);
+      const wet=swimming||sp.id==="sogeumjaengi"||stone&&sp.cat==="bug";
+      const x=edge+(swimming?1.62:wet?.91:-.08);
+      const habitat={at:[x,z],elevation:wet?ground.waterLevel(z):ground.height(x,z),stone,
+        submerged:stone&&wet,perch:sp.id==="mulchongsae"};
+      const {animal}=WorldWildlife.resident(scene,sp,habitat,ground.stoneMap);
+      items.push({sp,animal,anchor:{x,z}});
+    });
+    const ringShape=new T.RingGeometry(.29,.34,40);
+    for(const item of items){
+      const {x,z}=item.anchor;
+      const ring=new T.Mesh(ringShape,new T.MeshBasicMaterial({side:T.DoubleSide}));
+      ring.position.set(x,Math.max(ground.waterLevel(z),ground.height(x,z))+.09,z);
+      ring.rotation.x=-Math.PI/2;scene.add(ring);item.ring=ring;
+    }
+    return {scene,ground,items};
   }
   function getSite(id){
     if(!sceneCache.has(id)){
@@ -322,11 +393,11 @@
           cancelAnimationFrame(frameId);frameId=0;auto=null;drag=null;
           loading.hidden=true;
         }else{pause();loading.hidden=false;}
-        ready=false;observe.disabled=true;
+        ready=false;observe.disabled=picker.disabled=true;
         loading.textContent=sites[id].name+" 풍경을 준비하고 있어요…";
         const data=await getSite(id);
         if(token!==request||exitPanel()||document.hidden)return;
-        world=data.scene;terrain=data.ground;subject=data.animal;anchor=terrain.anchor;
+        world=data.scene;terrain=data.ground;residents=data.items;choose(residents[0]);refreshPicker();
         if(!explorer)explorer=BridgeModels.explorer(world);
         else world.add(explorer.root);
         const spawnZ=id==="bridge"?11.1:id==="midstream"?7.6:6.8;

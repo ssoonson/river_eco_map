@@ -231,17 +231,17 @@
     if (!["bridge3d", "walk"].includes(mode) || modules[mode]) return;
     engine ||= loadScript("js/vendor/three.min.js").catch((err) => { engine = null; throw err; });
     modules[mode] = engine.then(async () => {
-      sharedArt ||= Promise.all([loadScript("js/blender-assets.js"),loadScript("js/field-meshes.js"),loadScript("js/student-mesh.js"),loadScript("js/student.js"),loadScript("js/world-wildlife.js"),loadScript("js/bridge-art.js"), loadScript("js/bridge-models.js"),loadScript("js/river-scenery.js")])
+      sharedArt ||= Promise.all([loadScript("js/blender-assets.js"),loadScript("js/field-meshes.js"),loadScript("js/student-mesh.js"),loadScript("js/student.js"),loadScript("js/world-wildlife.js?v=wildlife2"),loadScript("js/bridge-art.js"), loadScript("js/bridge-models.js"),loadScript("js/river-scenery.js")])
         .catch(err => { sharedArt = null; throw err; });
       await sharedArt;
       if (mode === "walk") {
         await loadScript("js/hwamyeong-buildings.js");
         await loadScript("js/river-geography.js");
-        await loadScript("js/explore3d.js");
+        await loadScript("js/explore3d.js?v=wildlife2");
         return;
       }
-      await loadScript("js/bridge-land.js");
-      await loadScript("js/bridge3d.js");
+      await loadScript("js/bridge-land.js?v=wildlife2");
+      await loadScript("js/bridge3d.js?v=wildlife2");
     }).catch(() => {
       delete modules[mode];
       const status = $(mode === "bridge3d" ? "#bridgeLoad" : "#exLoading");
