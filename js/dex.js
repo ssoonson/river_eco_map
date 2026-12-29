@@ -27,6 +27,7 @@
     if (state.river && !s.places.some((p) => App.zoneById[p]?.river === state.river)) return false;
     if (state.record === "app" && !App.met.has(s.id)) return false;
     if (state.record === "field" && !App.observed.has(s.id)) return false;
+    if (state.record === "missing" && found.has(s.id)) return false;
     if (state.q) {
       const hay = (found.has(s.id) ? [s.name, s.short, s.desc, s.food, ...s.tags] : []).concat(CATEGORIES[s.cat].label).join(" ");
       if (!hay.includes(state.q)) return false;
@@ -35,6 +36,8 @@
   }
 
   function render() {
+    const select=document.querySelector('#recordFilter');
+    if(select&&!select.querySelector('[value="missing"]'))select.add(new Option('아직 못 찾은 생물','missing'));
     const list = SPECIES.filter(matches);
     const pct = Math.round((found.size / SPECIES.length) * 100);
     $("#dexBar").style.width = pct + "%";
@@ -42,12 +45,12 @@
     $("#dexGrid").innerHTML = list.length ? list.map((s) => {
       const got = found.has(s.id);
       if (!got) {
-        const z = App.zoneById[s.places[0]];
+        const sites=s.places.map(p=>App.zoneById[p]).filter(Boolean);
         return `<button class="dex-card locked" data-sp="${s.id}">
           <div class="art" style="--c:${CATEGORIES[s.cat].color}"><span>❔</span></div>
           <div class="dex-info">
             <h3>???</h3>
-            <p>${CATEGORIES[s.cat].emoji} ${CATEGORIES[s.cat].label} · ${z.icon} ${esc(z.name)}에서 찾아보세요</p>
+            <p>${CATEGORIES[s.cat].emoji} ${CATEGORIES[s.cat].label} · ${sites.map(p=>esc(p.name)).join(" · ")}에서 찾아보세요</p>
           </div>
         </button>`;
       }
