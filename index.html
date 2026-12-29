@@ -169,7 +169,7 @@
     <!-- 도감 -->
     <section class="panel" id="tab-dex">
       <div class="dex-tools">
-        <input type="search" id="dexSearch" placeholder="🔎 생물 이름이나 특징을 찾아보세요">
+        <details><summary>도감 채우는 방법</summary>탐험에서 흔적을 따라가 생물을 관찰하세요. 도감에서 못 찾은 생물의 장소를 확인한 뒤 지도에서 그곳으로 이동하세요. 3D 산책길은 한 장소를, 물길 전체 탐험은 여러 장소를 이어서 살펴봐요.</details><input type="search" id="dexSearch" placeholder="🔎 생물 이름이나 특징을 찾아보세요">
         <div class="chips" id="riverChips"></div>
         <div class="chips" id="catChips"></div>
         <div class="chips" id="tagChips"></div>
@@ -211,7 +211,7 @@
             <select id="obsFilter"><option value="">모든 생물</option></select>
             <button class="btn small" id="obsRefresh" type="button">새로고침</button>
           </div>
-          <p class="mode-note" id="modeNote"></p>
+          <p class="mode-note" id="modeNote"></p><small>관찰일기를 저장하기 전에 얼굴, 실명, 연락처가 들어 있지 않은지 확인하세요. 기기 저장 기록은 브라우저 데이터를 지우면 사라져요.</small>
           <div class="obs-list" id="obsList"></div>
         </div>
       </div>
